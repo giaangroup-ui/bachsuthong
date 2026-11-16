@@ -86,7 +86,7 @@ def similar(A,B):
     ju=_jac(ua,ub); js=_jac(sa,sb); cont=len(ua&ub)/max(1,min(len(ua),len(ub)))
     shared=len(na&nb)+len(ea&eb)
     return ju>=0.5 or js>=0.4 or (ju>=0.33 and shared>=2) or (cont>=0.7 and min(len(ua),len(ub))>=4) or (ju>=0.25 and len(na&nb)>=2 and len(ea&eb)>=1)
-def dedup(items,text=lambda x:(x["title"],x.get("summary",""))):
+def dedup(items,text=lambda x:(x["title"],x.get("summary","")),extra=None):
     """gom cụm tin gần trùng (không nối chuỗi: mỗi tin so với tin đại diện của cụm);
     mỗi cụm giữ 1 bài nguồn uy tín nhất, gắn 'dup' (số bài trùng) và 'also' (nguồn khác)."""
     key=lambda x:(rep(x["source"]),bool(x.get("full")),bool(x.get("image")),len(x.get("summary") or ""),int(x["time"]))
@@ -100,7 +100,7 @@ def dedup(items,text=lambda x:(x["title"],x.get("summary",""))):
             for j,cn in sorted(cand.items(),key=lambda a:-a[1]):
                 if cn<2: break
                 H=heads[j]
-                if abs(int(H[0]["time"])-int(x["time"]))<2*86400 and similar(H[1],s): h=j; break
+                if abs(int(H[0]["time"])-int(x["time"]))<2*86400 and similar(H[1],s) and (extra is None or extra(H[0],x)): h=j; break
         if h is None:
             h=len(heads); heads.append([x,s,[]])
             for k in s[0]: inv.setdefault(k,[]).append(h)

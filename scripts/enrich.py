@@ -64,7 +64,11 @@ def loc(x,tl):
     return (v["t"],v["s"],1) if v else (x["title"],x["summary"],-1)
 # Chống trùng xuyên ngôn ngữ (so trên bản tiếng Việt) + loại tin quá 3 ngày
 sys.path.insert(0,os.path.dirname(__file__)); from rank import dedup, fresh
-_n=len(items); items=dedup(fresh(items),text=lambda x:loc(x,"vi")[:2]); D["items"]=items
+_n=len(items); items=dedup(fresh(items),text=lambda x:loc(x,"vi")[:2])
+# lượt 2 trên bản tiếng Anh (dịch máy làm cách diễn đạt đồng nhất hơn), kèm điều kiện bản tiếng Việt cũng khá giống
+from rank import sig as _sig, _jac
+_vs=lambda x:_sig(*loc(x,"vi")[:2])[0]
+items=dedup(items,text=lambda x:loc(x,"en")[:2],extra=lambda a,b:_jac(_vs(a),_vs(b))>=0.35); D["items"]=items
 print("cross-lang dedup/fresh:",_n,"->",len(items))
 # 2) bài chi tiết
 for x in items:
