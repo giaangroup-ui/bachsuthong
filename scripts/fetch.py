@@ -1,6 +1,6 @@
-import os, hashlib, json, re, html, time, urllib.request, xml.etree.ElementTree as ET
+import os, gzip, hashlib, json, re, html, time, urllib.request, xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 FEEDS = {
  "the-gioi": [("VnExpress","https://vnexpress.net/rss/the-gioi.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/the-gioi.rss"),("VnEconomy","https://vneconomy.vn/kinh-te-the-gioi.rss"),("BBC Business","https://feeds.bbci.co.uk/news/business/rss.xml"),("CNBC","https://www.cnbc.com/id/100003114/device/rss/rss.html"),("MarketWatch","https://feeds.content.dowjones.io/public/rss/mw_topstories")],
  "thoi-su": [("VnExpress","https://vnexpress.net/rss/thoi-su.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/thoi-su.rss"),("Thanh Niên","https://thanhnien.vn/rss/thoi-su.rss"),("VietNamNet","https://vietnamnet.vn/thoi-su.rss")],
@@ -9,10 +9,11 @@ FEEDS = {
  "ai": [("VnExpress","https://vnexpress.net/rss/so-hoa.rss","ai"),("VnExpress","https://vnexpress.net/rss/khoa-hoc-cong-nghe.rss","ai"),("VnExpress","https://vnexpress.net/rss/goc-nhin.rss","ai"),("Tuổi Trẻ","https://tuoitre.vn/rss/cong-nghe.rss","ai"),("Thanh Niên","https://thanhnien.vn/rss/cong-nghe.rss","ai"),("VietNamNet","https://vietnamnet.vn/cong-nghe.rss","ai"),
    ("TechCrunch","https://techcrunch.com/category/artificial-intelligence/feed/"),("The Verge","https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"),("MIT Technology Review","https://www.technologyreview.com/topic/artificial-intelligence/feed"),("Ars Technica","https://feeds.arstechnica.com/arstechnica/technology-lab","ai"),("Wired","https://www.wired.com/feed/tag/ai/latest/rss"),("Import AI","https://importai.substack.com/feed"),("Hugging Face","https://huggingface.co/blog/feed.xml"),("OpenAI","https://openai.com/news/rss.xml")],
  "van-hoa": [("VnExpress","https://vnexpress.net/rss/giai-tri.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/giai-tri.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/van-hoa.rss"),("Thanh Niên","https://thanhnien.vn/rss/giai-tri.rss"),("Thanh Niên","https://thanhnien.vn/rss/van-hoa.rss"),("VietNamNet","https://vietnamnet.vn/giai-tri.rss"),
-   ("Variety","https://variety.com/feed/"),("Rolling Stone","https://www.rollingstone.com/music/feed/"),("Billboard","https://www.billboard.com/feed/"),("The Guardian","https://www.theguardian.com/culture/rss"),("The Guardian","https://www.theguardian.com/film/rss"),("The Guardian","https://www.theguardian.com/books/rss")],
+   ("VTV","https://vtv.vn/rss/van-hoa-giai-tri.rss"),("Vietnamplus","https://www.vietnamplus.vn/rss/vanhoa-30.rss"),("Dân trí","https://dantri.com.vn/rss/giai-tri.rss"),("Znews","https://znews.vn/rss/giai-tri.rss"),("Tiền Phong","https://tienphong.vn/rss/giai-tri-34.rss"),("Báo Văn hóa","https://baovanhoa.vn/rss/van-hoa.rss"),("Kenh14","https://kenh14.vn/star.rss"),("Kenh14","https://kenh14.vn/cine.rss"),("Kenh14","https://kenh14.vn/musik.rss"),
+   ("Variety","https://variety.com/feed/"),("The Hollywood Reporter","https://www.hollywoodreporter.com/feed/"),("Deadline","https://deadline.com/feed/"),("Pitchfork","https://pitchfork.com/feed/feed-news/rss"),("NME","https://www.nme.com/feed"),("Rolling Stone","https://www.rollingstone.com/music/feed/"),("Billboard","https://www.billboard.com/feed/"),("The Guardian","https://www.theguardian.com/culture/rss"),("The Guardian","https://www.theguardian.com/film/rss"),("The Guardian","https://www.theguardian.com/books/rss")],
  "bat-dong-san": [("CafeF","https://cafef.vn/bat-dong-san.rss"),("VnExpress","https://vnexpress.net/rss/bat-dong-san.rss"),("VnEconomy","https://vneconomy.vn/dia-oc.rss"),("Vietstock","https://vietstock.vn/4186/bat-dong-san/thi-truong-nha-dat.rss"),("Đầu tư Chứng khoán","https://www.tinnhanhchungkhoan.vn/rss/bat-dong-san-11.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/nha-dat.rss"),("Thanh Niên","https://thanhnien.vn/rss/kinh-te/dia-oc.rss"),("Báo Xây dựng","https://baoxaydung.vn/rss/bat-dong-san.rss"),("Dân trí","https://dantri.com.vn/rss/bat-dong-san.rss"),("VietNamNet","https://vietnamnet.vn/bat-dong-san.rss")],
 }
-MAXPER=40
+MAXPER=40; MAXAGE=3*86400
 DEEP={"ai","van-hoa","tai-chinh","bat-dong-san"}
 def clean(s):
     s=html.unescape(html.unescape(re.sub(r"<[^>]+>"," ",s or ""))); return re.sub(r"\s+"," ",s).strip()
@@ -31,7 +32,7 @@ AIRE=_A()
 SUBS={"ai":[("ai-vn",r"Việt Nam|\bVN\b|tại Việt|người Việt|doanh nghiệp Việt|Bộ KH|Hà Nội|TP\.?HCM|Viettel|FPT|VNPT|MISA"),("ai-model",r"\bmodel|mô hình|GPT|Gemini|Claude|Llama|Grok|DeepSeek|Mistral|chatbot|ra mắt|launch|release|phiên bản|app\b|sản phẩm|Copilot|agent"),("ai-research",r"research|nghiên cứu|paper|study|benchmark|scientist|nhà khoa học|alignment|safety|Import AI|arXiv|lab\b"),("ai-biz",r"doanh nghiệp|startup|đầu tư|funding|raise|billion|tỷ|enterprise|business|công ty|thị trường|Nvidia|chip|data ?cent|ứng dụng|y tế|giáo dục|ngân hàng")],
  "tai-chinh":[("ck-world",r"Phố Wall|Wall Street|S&P|Dow|Nasdaq|Nikkei|chứng khoán (thế giới|Mỹ|châu Á|châu Âu|Trung Quốc|Nhật)|Fed\b|stocks?|futures|global markets|Asian markets|Europe"),("ck-foreign",r"khối ngoại|nhà đầu tư nước ngoài|tự doanh|bán ròng|mua ròng|ETF|foreign investors"),("ck-analysis",r"khuyến nghị|nhận định|phân tích|định giá|giá mục tiêu|triển vọng|chiến lược|góc nhìn|kịch bản|dự báo|nên mua|outlook|analyst"),("ck-corp",r"lợi nhuận|doanh thu|KQKD|kết quả kinh doanh|quý \d|quý [IV]+|cổ tức|ĐHĐCĐ|phát hành|niêm yết|lãi ròng|báo lãi|báo lỗ|thua lỗ|cổ đông|earnings|revenue"),("ck-macro",r"lãi suất|tỷ giá|NHNN|Ngân hàng Nhà nước|lạm phát|CPI|GDP|tín dụng|vĩ mô|chính sách tiền tệ|trái phiếu|USD|nâng hạng|FTSE|MSCI"),("ck-today",r"VN-?Index|phiên|thanh khoản|cổ phiếu|chứng khoán|HoSE|HNX|UPCoM|VN30|tăng điểm|giảm điểm|thị trường")],
  "bat-dong-san":[("bds-credit",r"lãi suất|vay mua nhà|tín dụng|cho vay|ngân hàng|gói \d+|trái phiếu|dòng tiền"),("bds-policy",r"luật|pháp lý|nghị định|thông tư|quy hoạch|sổ hồng|sổ đỏ|giấy chứng nhận|bảng giá đất|thuế|Quốc hội|Chính phủ|thu hồi đất|đấu giá đất|chính sách"),("bds-infra",r"hạ tầng|cao tốc|metro|đường sắt|sân bay|cầu\b|vành đai|đường cao|cảng|khu công nghiệp|giao thông"),("bds-corp",r"VIC|VHM|Vingroup|Vinhomes|NVL|Novaland|KDH|Khang Điền|DXG|Đất Xanh|NLG|Nam Long|PDR|Phát Đạt|DIG|CEO|KBC|HDG|TCH|lợi nhuận|doanh thu|cổ phiếu|doanh nghiệp bất động sản|chủ đầu tư"),("bds-project",r"dự án|căn hộ|chung cư|khu đô thị|nhà ở xã hội|mở bán|bàn giao|khởi công|condotel|biệt thự"),("bds-market",r"giá|thị trường|nhà đất|đất nền|thanh khoản|giao dịch|nguồn cung|cho thuê|môi giới")],
- "van-hoa":[("vh-music",r"nhạc|ca sĩ|MV\b|album|concert|hòa nhạc|music|song|singer|rapper|Billboard|Grammy|tour\b|K-?pop|ban nhạc|band\b|bài hát"),("vh-film",r"phim|điện ảnh|đạo diễn|diễn viên|film|movie|cinema|box office|doanh thu phòng vé|Oscar|Netflix|series|trailer|liên hoan phim|festival"),("vh-book",r"sách|tiểu thuyết|nhà văn|tác giả|văn học|book|novel|author|poet|thơ|literary"),("vh-star",r"sao\b|showbiz|hoa hậu|người mẫu|scandal|celebrity|kết hôn|ly hôn|hẹn hò|MC\b|Hoa hậu|người đẹp"),("vh-art",r"văn hóa|nghệ thuật|triển lãm|di sản|bảo tàng|sân khấu|kịch|múa|lễ hội|art\b|museum|exhibition|theatre|theater|heritage|painting")]}
+ "van-hoa":[("vh-music",r"nhạc|ca sĩ|rapper|rap\b|Spotify|chart|bảng xếp hạng|hit\b|Taylor Swift|BTS|BLACKPINK|Sơn Tùng|MV\b|album|concert|hòa nhạc|music|song|singer|rapper|Billboard|Grammy|tour\b|K-?pop|ban nhạc|band\b|bài hát"),("vh-film",r"phim|phòng vé|Marvel|Disney|Hollywood|Pixar|K-?drama|Emmy|Cannes|Golden Globe|điện ảnh|đạo diễn|diễn viên|film|movie|cinema|box office|doanh thu phòng vé|Oscar|Netflix|series|trailer|liên hoan phim|festival"),("vh-book",r"sách|tiểu thuyết|nhà văn|tác giả|văn học|book|novel|author|poet|thơ|literary"),("vh-star",r"sao\b|nghệ sĩ|ngôi sao|siêu sao|NSND|NSƯT|diva|idol|fan\b|người hâm mộ|đám cưới|tình trẻ|bạn gái|bạn trai|qua đời|actor|actress|star\b|stars\b|Kardashian|Beyoncé|showbiz|hoa hậu|người mẫu|scandal|celebrity|kết hôn|ly hôn|hẹn hò|MC\b|Hoa hậu|người đẹp"),("vh-art",r"văn hóa|nghệ thuật|triển lãm|di sản|bảo tàng|sân khấu|kịch|múa|lễ hội|art\b|museum|exhibition|theatre|theater|heritage|painting")]}
 def sub_of(ch,txt,src):
     if ch not in SUBS: return ""
     if ch=="ai" and src in("Import AI","MIT Technology Review") and re.search(SUBS["ai"][2][1],txt,re.I): return "ai-research"
@@ -45,6 +46,17 @@ KT|=set("VIC VHM VRE NVL KDH DXG NLG PDR DIG CEO KBC HDG TCH FPT HPG SSI VCB TCB
 KT-=set("HCM VND USD CEO GDP CPI ETF IPO".split())
 def tickers(t): return sorted({w for w in re.findall(r"(?<![A-Za-z0-9])([A-Z]{3})(?![A-Za-z0-9])",t) if w in KT})[:6]
 A="{http://www.w3.org/2005/Atom}"
+def pdate(s):
+    s=(s or "").strip()
+    if not s: return None
+    s2=re.sub(r"([+-]\d{2})$",r"\g<1>00",s); s2=re.sub(r"([+-]\d{2}):(\d{2})$",r"\1\2",s2)
+    try: return int(parsedate_to_datetime(s2).timestamp())
+    except Exception: pass
+    for f in("%m/%d/%Y %I:%M:%S %p","%d/%m/%Y %H:%M:%S","%Y-%m-%d %H:%M:%S","%Y-%m-%dT%H:%M:%S"):
+        try: return int(datetime.strptime(s,f).replace(tzinfo=timezone(timedelta(hours=7))).timestamp())
+        except Exception: pass
+    try: return int(datetime.fromisoformat(s.replace("Z","+00:00")).timestamp())
+    except Exception: return None
 def iso(s):
     try: return int(datetime.fromisoformat(s.replace("Z","+00:00")).timestamp())
     except Exception: return int(time.time())
@@ -56,6 +68,7 @@ for ch, feeds in FEEDS.items():
         try:
             req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 BachSuThong"})
             data=urllib.request.urlopen(req,timeout=20).read()
+            if data[:2]==b"\x1f\x8b": data=gzip.decompress(data)
             root=ET.fromstring(data); n=0
             for it in list(root.iter("item"))+list(root.iter(A+"entry")):
                 if it.tag==A+"entry":
@@ -65,10 +78,9 @@ for ch, feeds in FEEDS.items():
                 else:
                     g=lambda k:(it.findtext(k) or "")
                     desc=g("description"); link=g("link").strip()
-                    try: ts=int(parsedate_to_datetime(g("pubDate")).timestamp())
-                    except Exception: ts=int(time.time())
-                if not link: continue
-                if now0-ts>14*86400: continue
+                    ts=pdate(g("pubDate"))
+                if not link or ts is None: continue
+                if now0-ts>MAXAGE: continue  # quá 3 ngày -> bỏ
                 s=clean(desc); t=clean(g("title"))
                 if flt=="ai" and not AIRE.search(t+" "+s): continue
                 s=s[:220]+("…" if len(s)>220 else "")
@@ -85,12 +97,10 @@ for ch, feeds in FEEDS.items():
             ok.append([src,url,n])
         except Exception as e:
             bad.append([src,url,str(e)[:80]])
-seen,out=set(),[]
+import sys; sys.path.insert(0,os.path.dirname(__file__)); from rank import dedup, MAXAGE as _MA
 now=time.time()
-for x in sorted(items,key=lambda x:-x["time"]):
-    k=re.sub(r"\W+","",x["title"].lower())[:60]
-    if not x["title"] or k in seen or x["link"] in seen or x["time"]>now+3600: continue
-    seen.add(k); seen.add(x["link"]); out.append(x)
+out=dedup([x for x in items if x["title"] and x["time"]<=now+3600 and now-x["time"]<=_MA])  # chống trùng: mỗi cụm giữ 1 bài nguồn uy tín
+print("dedup:",len(items),"->",len(out))
 
 PERCH=100
 _c={}
@@ -106,7 +116,7 @@ out=_o
 TOPN=12; DEEPN=20
 ART="cache/articles";os.makedirs(ART,exist_ok=True);os.makedirs("data",exist_ok=True)
 for x in out: x["id"]=hashlib.sha1(x["link"].encode()).hexdigest()[:12]
-import sys; sys.path.insert(0,os.path.dirname(__file__)); from rank import score_hot, wanted
+from rank import score_hot, wanted
 score_hot(out,now)
 want=[]
 for ch in FEEDS:
@@ -144,7 +154,7 @@ for x in out:
     if x.get("full"):
         try:
             w=json.load(open(f"{ART}/{x['id']}.json")).get("words",0)
-            if w: x["rt"]=max(1,round(w/(230 if x["source"] not in("VnExpress","Tuổi Trẻ","Thanh Niên","VietNamNet","CafeF","VnEconomy","Vietstock","Đầu tư Chứng khoán","Dân trí","Báo Xây dựng") else 300)))
+            if w: x["rt"]=max(1,round(w/(230 if x["source"] not in("VnExpress","Tuổi Trẻ","Thanh Niên","VietNamNet","CafeF","VnEconomy","Vietstock","Đầu tư Chứng khoán","Dân trí","Báo Xây dựng","VTV","Vietnamplus","Znews","Tiền Phong","Báo Văn hóa","Kenh14") else 300)))
         except Exception: pass
 print("articles:",sum(res),"/",len(want))
 json.dump(dict(updated=int(now),sources_ok=ok,sources_failed=bad,items=out),open("data/news.json","w"),ensure_ascii=False)

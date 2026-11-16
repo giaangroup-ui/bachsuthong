@@ -1,7 +1,14 @@
 # Dịch tiêu đề/tóm tắt/bài viết sang vi/en/zh và tạo giọng đọc MC (edge-tts). Có cache trong cache/.
-import json, os, re, time, asyncio, urllib.request, urllib.parse, shutil
+import json, os, re, sys, time, asyncio, urllib.request, urllib.parse, shutil
 LANGS=["vi","en","zh"]; GT={"vi":"vi","en":"en","zh":"zh-CN"}
-VOICES={"vi":{"f":"vi-VN-HoaiMyNeural","m":"vi-VN-NamMinhNeural"},"en":{"f":"en-US-AriaNeural","m":"en-US-GuyNeural"},"zh":{"f":"zh-CN-XiaoxiaoNeural","m":"zh-CN-YunyangNeural"}}
+# Giọng MC theo loại tin (nữ f / nam m) + nhịp đọc/cao độ theo phong cách kênh. PHẢI khớp MCV trong index.html
+VOICES={"vi":{c:{"f":"vi-VN-HoaiMyNeural","m":"vi-VN-NamMinhNeural"} for c in ["the-gioi","thoi-su","kinh-te-vn","tai-chinh","bat-dong-san","ai","van-hoa"]},
+ "en":{"the-gioi":{"f":"en-GB-SoniaNeural","m":"en-GB-RyanNeural"},"thoi-su":{"f":"en-US-AriaNeural","m":"en-US-GuyNeural"},"kinh-te-vn":{"f":"en-US-JennyNeural","m":"en-US-ChristopherNeural"},
+  "tai-chinh":{"f":"en-US-EmmaNeural","m":"en-US-BrianNeural"},"bat-dong-san":{"f":"en-US-MichelleNeural","m":"en-US-EricNeural"},"ai":{"f":"en-US-AvaNeural","m":"en-US-AndrewNeural"},"van-hoa":{"f":"en-GB-LibbyNeural","m":"en-GB-ThomasNeural"}},
+ "zh":{"the-gioi":{"f":"zh-CN-XiaoxiaoNeural","m":"zh-CN-YunyangNeural"},"thoi-su":{"f":"zh-CN-XiaoxiaoNeural","m":"zh-CN-YunyangNeural"},"kinh-te-vn":{"f":"zh-CN-XiaoyiNeural","m":"zh-CN-YunjianNeural"},
+  "tai-chinh":{"f":"zh-CN-XiaoxiaoNeural","m":"zh-CN-YunjianNeural"},"bat-dong-san":{"f":"zh-CN-XiaoyiNeural","m":"zh-CN-YunyangNeural"},"ai":{"f":"zh-CN-XiaoyiNeural","m":"zh-CN-YunxiNeural"},"van-hoa":{"f":"zh-CN-XiaoyiNeural","m":"zh-CN-YunxiNeural"}}}
+STYLE={"tai-chinh":("+7%","+0Hz"),"bat-dong-san":("+3%","+0Hz"),"thoi-su":("+3%","+0Hz"),"the-gioi":("+2%","-1Hz"),"kinh-te-vn":("+3%","+0Hz"),"ai":("+5%","+2Hz"),"van-hoa":("-4%","-2Hz")}
+def voice(tl,ch,g): return VOICES[tl].get(ch,VOICES[tl]["thoi-su"])[g]
 TTS_REV="2"  # đổi khi đổi cách chuẩn hoá văn bản -> tạo lại audio
 AUDIO_PER_CH=int(os.environ.get("AUDIO_PER_CH","12")); T0=time.time(); BUDGET=float(os.environ.get("BUDGET","900"))
 os.makedirs("cache/audio",exist_ok=True)
@@ -55,6 +62,10 @@ def loc(x,tl):
     if x["lang"]==tl: return x["title"],x["summary"],0
     v=TR.get(x["id"],{}).get(tl)
     return (v["t"],v["s"],1) if v else (x["title"],x["summary"],-1)
+# Chống trùng xuyên ngôn ngữ (so trên bản tiếng Việt) + loại tin quá 3 ngày
+sys.path.insert(0,os.path.dirname(__file__)); from rank import dedup, fresh
+_n=len(items); items=dedup(fresh(items),text=lambda x:loc(x,"vi")[:2]); D["items"]=items
+print("cross-lang dedup/fresh:",_n,"->",len(items))
 # 2) bài chi tiết
 for x in items:
     if not x.get("full"): continue
@@ -91,50 +102,110 @@ def clean(text,tl):
     t=re.sub(r"\s*/\s*",", ",t) if tl!="vi" else t.replace("/"," ")
     t=re.sub(r"\s+([,.!?;:])",r"\1",t); t=re.sub(r"\s{2,}"," ",t).strip()
     return t
-# 3) Kịch bản MC phân tích (trích xuất từ toàn văn: bối cảnh, diễn biến, số liệu, tác động, góc nhìn)
-import sys, hashlib; sys.path.insert(0,os.path.dirname(__file__)); from rank import score_hot, wanted, toks
+# 3) Kịch bản MC: dẫn dắt tự nhiên, không đọc nhãn mục cố định, không lặp "tin nóng"
+import sys, hashlib, random; sys.path.insert(0,os.path.dirname(__file__)); from rank import score_hot, wanted, toks
 if not any(x.get("hot") for x in items): score_hot(items)
 want=wanted(items,AUDIO_PER_CH)
-LB={"vi":{"hot":"Tin nóng!","ctx":"Bối cảnh","main":"Diễn biến chính","num":"Số liệu đáng chú ý","imp":"Tác động và ý nghĩa","view":"Góc nhìn cho bạn"},
-    "en":{"hot":"Breaking news!","ctx":"Background","main":"What happened","num":"Key figures","imp":"Impact and significance","view":"What it means for you"},
-    "zh":{"hot":"热点新闻！","ctx":"背景","main":"主要进展","num":"关键数据","imp":"影响与意义","view":"给你的观察"}}
-VIEW={"vi":{"tai-chinh":"Với nhà đầu tư, đây là thông tin cần theo dõi cùng diễn biến thanh khoản và dòng tiền; hãy cân nhắc kỹ khẩu vị rủi ro, tin chỉ mang tính tham khảo.","bat-dong-san":"Nếu bạn đang có kế hoạch mua nhà hay đầu tư, hãy theo dõi pháp lý, tiến độ hạ tầng và lãi vay trước khi quyết định.","ai":"Công nghệ trí tuệ nhân tạo đang thay đổi rất nhanh; đây là xu hướng đáng để bạn theo dõi và thử ứng dụng vào công việc.","van-hoa":"Một câu chuyện văn hóa giải trí thú vị, bạn có thể đọc thêm bài gốc để thưởng thức trọn vẹn.","the-gioi":"Diễn biến kinh tế thế giới có thể tác động tới giá cả, tỷ giá và thị trường trong nước, bạn nên tiếp tục theo dõi.","kinh-te-vn":"Thông tin này có thể ảnh hưởng tới doanh nghiệp và chi tiêu của mỗi gia đình, bạn nên tiếp tục theo dõi.","thoi-su":"Bạn hãy tiếp tục theo dõi Bách Sự Thông để cập nhật diễn biến mới nhất."},
- "en":{"tai-chinh":"For investors, watch this alongside market liquidity and money flows; consider your risk appetite, this is for reference only.","bat-dong-san":"If you plan to buy or invest in property, check the legal status, infrastructure progress and mortgage rates first.","ai":"AI is moving fast; this is a trend worth following and trying out in your own work.","van-hoa":"An interesting culture and entertainment story; read the original article to enjoy it in full.","the-gioi":"Global economic developments can affect prices, exchange rates and local markets, so keep an eye on it.","kinh-te-vn":"This may affect businesses and household spending, so keep following the story.","thoi-su":"Stay with Bach Su Thong for the latest updates."},
- "zh":{"tai-chinh":"对投资者而言，需结合市场流动性和资金流向关注此消息；请谨慎评估风险，仅供参考。","bat-dong-san":"如果你计划购房或投资，请先关注法律手续、基础设施进度和贷款利率。","ai":"人工智能发展迅速，这一趋势值得关注，并可尝试应用到工作中。","van-hoa":"一个有趣的文化娱乐故事，可以阅读原文完整欣赏。","the-gioi":"全球经济动态可能影响物价、汇率和国内市场，值得继续关注。","kinh-te-vn":"这可能影响企业和家庭开支，请继续关注。","thoi-su":"请继续关注百事通，获取最新动态。"}}
-IMPW=re.compile(r"ảnh hưởng|tác động|dự kiến|dự báo|kỳ vọng|nhận định|cho rằng|cho biết|rủi ro|cơ hội|nhằm|giúp|impact|expect|forecast|analyst|risk|could|would|aim|said|影响|预计|预期|认为|表示|风险|机会",re.I)
+IMPW=re.compile(r"ảnh hưởng|tác động|dự kiến|dự báo|kỳ vọng|nhận định|cho rằng|rủi ro|cơ hội|nhằm|giúp|impact|expect|forecast|analyst|risk|could|would|aim|影响|预计|预期|认为|风险|机会",re.I)
 DEEPC={"tai-chinh","bat-dong-san","ai","van-hoa"}
+CH_NAME={"vi":{"the-gioi":"kinh tế thế giới","thoi-su":"thời sự","kinh-te-vn":"kinh tế trong nước","tai-chinh":"tài chính, chứng khoán","bat-dong-san":"bất động sản","ai":"công nghệ và trí tuệ nhân tạo","van-hoa":"văn hóa giải trí"},
+ "en":{"the-gioi":"the global economy","thoi-su":"news at home","kinh-te-vn":"Vietnam's economy","tai-chinh":"markets","bat-dong-san":"property","ai":"artificial intelligence","van-hoa":"culture and entertainment"},
+ "zh":{"the-gioi":"世界经济","thoi-su":"国内时事","kinh-te-vn":"越南经济","tai-chinh":"财经股市","bat-dong-san":"房地产","ai":"人工智能","van-hoa":"文化娱乐"}}
+# câu dẫn mở đầu (chỉ thỉnh thoảng dùng, chọn theo nội dung)
+LEAD={"vi":{"multi":["Câu chuyện này đang được nhiều tờ báo cùng quan tâm.","Không ít cơ quan báo chí cùng đưa tin về sự việc này.","Đây là chủ đề đang thu hút sự chú ý của dư luận."],
+  "hot":["Một diễn biến đáng chú ý vừa được cập nhật.","Có một thông tin mới mà bạn không nên bỏ lỡ.","Chúng ta cùng điểm qua một sự kiện đang được nhiều người quan tâm."],
+  "ch":["Chuyển sang lĩnh vực {c}.","Ở mảng {c}, có một thông tin đáng để ý.","Với những ai quan tâm tới {c}, đây là câu chuyện mới.","Trong dòng chảy {c} hôm nay,"]},
+ "en":{"multi":["Several outlets are covering this one.","This story is making the rounds across the news.","Here's a story many newsrooms are following."],
+  "hot":["Here's a development worth your attention.","Something new just came in that you won't want to miss.","Let's look at a story a lot of people are talking about."],
+  "ch":["Turning to {c}.","Over in {c}, here's one to watch.","If you follow {c}, this one's for you.","In {c} today,"]},
+ "zh":{"multi":["多家媒体都在关注这件事。","这条消息引发了多家媒体的报道。","这是近期颇受关注的话题。"],
+  "hot":["有一条值得关注的最新消息。","来看一条你不该错过的新闻。","我们来关注一件备受瞩目的事。"],
+  "ch":["接下来看{c}。","在{c}领域，有一条值得关注的消息。","关心{c}的朋友，这条新闻请留意。","今天的{c}方面，"]}}
+ATTR={"vi":["Theo {s}, ","Báo {s} cho biết, ","Như {s} đưa tin, ",""],"en":["According to {s}, ","As {s} reports, ","{s} reports that ",""],"zh":["据{s}报道，","{s}消息，",""]}
+CONN={"vi":{"main":["","Cụ thể, ","Theo nội dung bài viết, ","Đi vào chi tiết, ","Bên cạnh đó, ","Không chỉ vậy, ","Trong khi đó, "],
+  "num":["Đáng chú ý, ","Nhìn vào con số, ","Về số liệu, ","Một con số đáng bàn: ",""],
+  "imp":["Theo giới quan sát, ","Điều này cho thấy, ","Nhìn rộng hơn, ","Đáng lưu ý, ","Về lâu dài, ",""]},
+ "en":{"main":["","Specifically, ","Digging into the details, ","On top of that, ","What's more, ","Meanwhile, "],
+  "num":["Notably, ","By the numbers, ","One figure stands out: ","Looking at the data, ",""],
+  "imp":["Observers say ","Zooming out, ","Worth noting, ","In the longer run, ","What this suggests is that ",""]},
+ "zh":{"main":["","具体来看，","从细节来看，","此外，","不仅如此，","与此同时，"],
+  "num":["值得注意的是，","从数据来看，","一个关键数字是：",""],
+  "imp":["有观察人士认为，","从更大的视角看，","需要留意的是，","从长远看，",""]}}
+CLOSE={"vi":{"tai-chinh":["Nhà đầu tư nên theo dõi thêm diễn biến dòng tiền trong các phiên tới.","Thông tin chỉ mang tính tham khảo, bạn nhớ cân nhắc khẩu vị rủi ro của mình nhé.","Thị trường còn nhiều biến số, chúng ta sẽ tiếp tục cập nhật."],
+  "bat-dong-san":["Nếu bạn đang tính chuyện mua nhà, pháp lý và lãi vay là hai điều cần xem kỹ.","Diễn biến tiếp theo sẽ còn được cập nhật.","Thị trường nhà đất vẫn còn nhiều điều đáng chờ đợi."],
+  "ai":["Công nghệ đang thay đổi từng ngày, và câu chuyện này chắc chắn chưa dừng lại.","Có lẽ đây là lúc thử ứng dụng những công cụ mới vào công việc của bạn.","Chúng ta sẽ còn nghe nhiều hơn về xu hướng này."],
+  "van-hoa":["Bạn có thể đọc bài gốc để thưởng thức trọn vẹn câu chuyện.","Một câu chuyện thú vị để bắt đầu cuộc trò chuyện hôm nay.","Câu chuyện này chắc chắn sẽ còn được bàn tán thêm."],
+  "_":["Chúng ta sẽ tiếp tục theo dõi câu chuyện này.","Diễn biến mới sẽ được cập nhật ngay khi có thông tin.","Đó là những gì đáng chú ý quanh sự việc này."]},
+ "en":{"tai-chinh":["Investors will want to watch the money flows in the coming sessions.","As always, this is for reference only, so weigh your own risk appetite.","There are plenty of moving parts, and we'll keep you posted."],
+  "bat-dong-san":["If you're house hunting, check the legal paperwork and mortgage rates carefully.","We'll keep following how this unfolds.","The property market still has plenty in store."],
+  "ai":["The technology moves fast, and this story is far from over.","It might be a good moment to try these tools in your own work.","Expect to hear a lot more about this trend."],
+  "van-hoa":["The original article has the full story if you want more.","A fun one to bring up in conversation today.","This one will surely keep people talking."],
+  "_":["We'll keep following this story.","We'll bring you updates as they come in.","That's the key takeaway on this one."]},
+ "zh":{"tai-chinh":["投资者可继续关注未来几个交易日的资金动向。","以上信息仅供参考，请结合自身风险偏好。","市场仍有不少变数，我们会持续跟进。"],
+  "bat-dong-san":["如果你正打算买房，法律手续和贷款利率需要仔细了解。","后续进展我们会继续关注。","楼市还有不少值得期待的变化。"],
+  "ai":["技术日新月异，这个故事还远未结束。","也许现在正是尝试新工具的好时机。","关于这一趋势，我们还会听到更多。"],
+  "van-hoa":["想了解完整内容，可以阅读原文。","一个适合今天聊聊的有趣话题。","这件事想必还会引发更多讨论。"],
+  "_":["我们会继续关注这件事。","有新进展会第一时间更新。","这就是这件事的要点。"]}}
+LOWER={"vi":set("Theo Trong Ông Bà Các Những Đây Điều Với Sau Hiện Nhiều Tuy Năm Ngày Khi Đến Từ Tại Mức Giá Số Một Hai Ba Người Việc Cùng Để Nếu Dù Còn Đó".split()),
+ "en":set("The This It He She They In A An According Its These That On At For After With Those There We Our His Her".split())}
+def lead_lc(q,tl):
+    w=q.split(" ",1)[0]
+    return q[0].lower()+q[1:] if tl in LOWER and w in LOWER[tl] else q
 def sents(paras,tl):
     o=[]
     for p in paras or []:
         for q in re.split(r"(?<=[.!?。！？])\s*" if tl=="zh" else r"(?<=[.!?])\s+",p):
             q=q.strip()
+            if re.match(r"^[-–•*>]|^\W*\d{1,2}[/.-]\d{1,2}",q): continue  # dòng liên kết/tin liên quan
             if (len(q)>=12 if tl=="zh" else len(q)>=40) and len(q)<(160 if tl=="zh" else 420): o.append(q)
     return o
+STARTC=re.compile(r"^(Đồng thời|Tuy nhiên|Trong khi đó|Ngoài ra|Bên cạnh đó|Cụ thể|Theo đó|Mặt khác|Do đó|Vì vậy|Meanwhile|However|Also|Additionally|Moreover|In addition|Specifically|Separately|此外|同时|与此同时|不过|但是|另外|具体)",re.I)
+def tidy_sum(s,tl):
+    s=re.sub(r"^[A-ZĐ]{2,6}\s*[-–—]\s*","",(s or "").strip())  # bỏ tiền tố tên báo (VHO - ...)
+    k=re.search(r"…|\.\.+",s)
+    if k:  # tóm tắt bị cắt -> chỉ giữ các câu trọn vẹn
+        m=list(re.finditer(r"[.!?。！？](?=\s|$)|[。！？]",s[:k.start()]))
+        s=s[:m[-1].end()] if m else ""
+    return s.strip()
 def mc_script(x,tl,t,s,paras):
-    L=LB[tl]; tt=toks(t+" "+(s or "")); S=sents(paras,tl); used=set(); deep=x["channel"] in DEEPC or x.get("hot")
-    sim=lambda q:len(toks(q)&tt)
-    sn=lambda q:re.sub(r"\W","",q.lower())[:50]
+    rnd=random.Random(x["id"]+tl)  # cố định theo bài -> văn bản ổn định, không tạo lại audio mỗi lần
+    s=tidy_sum(s,tl); tt=toks(t+" "+(s or "")); S=sents(paras,tl); used=set(); deep=x["channel"] in DEEPC or x.get("hot")
+    sim=lambda q:len(toks(q)&tt); sn=lambda q:re.sub(r"\W","",q.lower())[:50]
+    full=lambda q:re.sub(r"\W","",q.lower()); ft=full(t); fs=full(s or ""); tk_t=toks(t)
+    def dup_of_head(q):
+        k=full(q)[:40]; tq=toks(q)
+        return (k and (k in fs or k in ft)) or (tq and len(tq&tk_t)>.7*len(tq)) or (s and tq and len(tq&toks(s))>.75*len(tq))
     if s: used.add(sn(s))
     def pick(cands,k):
         r=[]
         for i,q in cands:
             if len(r)>=k: break
-            if sn(q) in used or any(len(toks(q)&toks(z))>len(toks(q))*.6 for _,z in r): continue
+            if sn(q) in used or dup_of_head(q) or any(len(toks(q)&toks(z))>len(toks(q))*.6 for _,z in r): continue
             used.add(sn(q)); r.append((i,q))
         return [q for i,q in sorted(r)]
-    sec=[]
-    sec.append(["", (L["hot"]+" " if x.get("hot") else "")+t.rstrip(".。!?！？")+("。" if tl=="zh" else ".")])
-    ctx=s or (S[0] if S else "")
-    if ctx: sec.append([L["ctx"],ctx]); used.add(sn(ctx))
+    def conn(kind,q,avoid):
+        c="" if STARTC.match(q) else rnd.choice([z for z in CONN[tl][kind] if z not in avoid] or [""]); avoid.add(c)
+        return c+(lead_lc(q,tl) if c and not c.endswith(": ") else q)
+    sec=[]; end="。" if tl=="zh" else "."
+    head=t.rstrip(".。!?！？")+end; r=rnd.random(); lead=""
+    if (x.get("dup") or 0)>=2 and r<.6: lead=rnd.choice(LEAD[tl]["multi"])
+    elif x.get("hot") and r<.4: lead=rnd.choice(LEAD[tl]["hot"])
+    elif r<.3: lead=rnd.choice(LEAD[tl]["ch"]).format(c=CH_NAME[tl].get(x["channel"],""))
+    if lead.endswith(",") or lead.endswith("，"): head=lead+(" " if tl!="zh" else "")+lead_lc(head,tl); lead=""
+    sec.append(["",(lead+(" " if tl!="zh" and lead else "")+head)])
+    ctx=s or next((q for q in S if not dup_of_head(q)),"")
+    if ctx:
+        a=rnd.choice(ATTR[tl]).format(s=x["source"]); used.add(sn(ctx))
+        sec.append(["",a+(lead_lc(ctx,tl) if a else ctx)])
     if S:
-        idx=list(enumerate(S)); nm=3 if deep else 2
-        main=pick(sorted(idx,key=lambda a:-(sim(a[1])*2+max(0,6-a[0]))),nm)
-        if main: sec.append([L["main"]," ".join(main)])
+        idx=list(enumerate(S)); av=set()
+        main=pick(sorted(idx,key=lambda a:-(sim(a[1])*2+max(0,6-a[0]))),3 if deep else 2)
+        if main: sec.append(["",(" " if tl!="zh" else "").join(conn("main",q,av) if k else q for k,q in enumerate(main))])
         num=pick([a for a in idx if re.search(r"\d",a[1])],2 if deep else 1)
-        if num: sec.append([L["num"]," ".join(num)])
+        if num: sec.append(["",conn("num",num[0],set())+((" " if tl!="zh" else "")+" ".join(num[1:]) if len(num)>1 else "")])
         imp=pick([a for a in idx if IMPW.search(a[1])][::-1],2 if deep else 1)
-        if imp: sec.append([L["imp"]," ".join(imp)])
-    sec.append([L["view"],VIEW[tl].get(x["channel"],VIEW[tl]["thoi-su"])])
+        if imp: sec.append(["",conn("imp",imp[0],set())+((" " if tl!="zh" else "")+" ".join(imp[1:]) if len(imp)>1 else "")])
+    if rnd.random()<.55: sec.append(["",rnd.choice(CLOSE[tl].get(x["channel"],CLOSE[tl]["_"]))])
     return sec
 ART={}
 for x in want:
@@ -161,10 +232,14 @@ for x in want:
         if x["id"] not in AN[tl]: continue
         sp=" " if tl!="zh" else ""
         text=sp.join(clean((lab+(": " if tl!="zh" else "：") if lab else "")+txt,tl) for lab,txt in AN[tl][x["id"]])
-        h=hashlib.sha1(text.encode()).hexdigest()[:8]
-        for g,v in VOICES[tl].items(): jobs.append((x["id"],tl,g,v,text,h))
+        rate,pitch=STYLE.get(x["channel"],("+3%","+0Hz"))
+        if tl=="vi": rate="%+d%%"%(int(rate[:-1])-3)
+        for g in ("f","m"):
+            v=voice(tl,x["channel"],g); h=hashlib.sha1((text+v+rate+pitch).encode()).hexdigest()[:8]
+            jobs.append((x["id"],tl,g,v,text,h,rate,pitch))
+if os.environ.get("NOTTS"): jobs=jobs[:int(os.environ.get("NOTTS"))]  # thử nghiệm cục bộ
 async def tts(job,sem):
-    i,tl,g,v,text,h=job; base=f"cache/audio/{i}.{tl}.{g}.{h}"
+    i,tl,g,v,text,h,rate,pitch=job; base=f"cache/audio/{i}.{tl}.{g}.{h}"
     if os.path.exists(base+".mp3") and os.path.exists(base+".json"): return base
     if time.time()-T0>BUDGET+1200: return old(i,tl,g)
     import edge_tts
@@ -172,7 +247,7 @@ async def tts(job,sem):
         for a in range(2):
             try:
                 cues=[]; buf=bytearray()
-                async for ch in edge_tts.Communicate(text,v,rate=("+0%" if tl=="vi" else "+3%")).stream():
+                async for ch in edge_tts.Communicate(text,v,rate=rate,pitch=pitch).stream():
                     if ch["type"]=="audio": buf+=ch["data"]
                     elif ch["type"] in("SentenceBoundary","WordBoundary"): cues.append([round(ch["offset"]/1e7,2),ch["text"]])
                 if len(buf)<2000: raise Exception("short")
