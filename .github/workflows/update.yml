@@ -1,6 +1,8 @@
 name: Cập nhật tin
 on:
-  schedule: [{cron: "*/30 * * * *"}]
+  # 2 giờ/lần, lệch phút 17 để tránh giờ cao điểm (phút 0/30) — GitHub hay bỏ/hoãn lịch */30 khi tải cao.
+  # Mỗi lượt chạy ~20–35 phút nên 2 giờ không bao giờ chồng lượt.
+  schedule: [{cron: "17 */2 * * *"}]
   workflow_dispatch:
   push: {branches: [main]}
 permissions: {contents: read, pages: write, id-token: write}
@@ -9,10 +11,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 55
-    environment: {name: github-pages, url: "${{ steps.d.outputs.page_url }}"}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
       - run: pip install trafilatura edge-tts
       - uses: actions/cache@v4
@@ -30,8 +31,22 @@ jobs:
           sed -i "s/__APP_VERSION__/$V/g" _site/index.html
           echo "{\"v\":\"$V\",\"built\":\"$(date -u +%FT%TZ)\"}" > _site/version.json
           cat _site/version.json
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with: {path: _site}
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with: {path: _site, retention-days: 1}
+  # Tách job deploy: artifact đã được đăng ký xong trước khi deploy truy vấn
+  # (lỗi cũ "No artifacts named github-pages" do deploy hỏi API chỉ 0,3 giây sau khi upload).
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: {name: github-pages, url: "${{ steps.d.outputs.page_url || steps.d2.outputs.page_url }}"}
+    steps:
       - id: d
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - if: steps.d.outcome == 'failure'
+        run: sleep 45
+      - id: d2
+        if: steps.d.outcome == 'failure'
+        uses: actions/deploy-pages@v5

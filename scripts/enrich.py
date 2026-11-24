@@ -15,21 +15,34 @@ os.makedirs("cache/audio",exist_ok=True)
 if (open("cache/audio/.rev").read() if os.path.exists("cache/audio/.rev") else "")!=TTS_REV:
     shutil.rmtree("cache/audio"); os.makedirs("cache/audio"); open("cache/audio/.rev","w").write(TTS_REV)
 os.makedirs("data/articles",exist_ok=True); os.makedirs("data/audio",exist_ok=True)
-D=json.load(open("data/news.json")); items=D["items"]
+D=json.load(open("data/news.json"))
+if D.get("lang"): D=json.load(open("cache/news-raw.json"))  # news.json đã là bản tiếng Việt (chạy lại enrich) -> lấy bản gốc
+else: json.dump(D,open("cache/news-raw.json","w"),ensure_ascii=False)
+items=D["items"]
 def lang_of(t): return "vi" if re.search(r"[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]",t,re.I) else ("zh" if re.search(r"[\u4e00-\u9fff]",t) else "en")
 TRF="cache/tr.json"; TR=json.load(open(TRF)) if os.path.exists(TRF) else {}
 fails=0
+EP=[0]  # điểm dịch đang dùng (gtx bị giới hạn 429 thì chuyển sang dict-chrome-ex)
+def _gt_call(text,tl,ep):
+    H={"User-Agent":"Mozilla/5.0","Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"}
+    if ep==0:
+        data=urllib.parse.urlencode({"client":"gtx","sl":"auto","tl":tl,"dt":"t","q":text}).encode()
+        j=json.loads(urllib.request.urlopen(urllib.request.Request("https://translate.googleapis.com/translate_a/single",data=data,headers=H),timeout=20).read().decode())
+        return "".join(seg[0] for seg in j[0] if seg[0])
+    url="https://clients5.google.com/translate_a/t?"+urllib.parse.urlencode({"client":"dict-chrome-ex","sl":"auto","tl":tl})
+    j=json.loads(urllib.request.urlopen(urllib.request.Request(url,data=urllib.parse.urlencode({"q":text}).encode(),headers=H),timeout=20).read().decode())
+    r=j[0] if isinstance(j,list) else j
+    return r[0] if isinstance(r,list) else r
 def gt(text,tl):
     global fails
-    if fails>8 or time.time()-T0>BUDGET: return None
-    data=urllib.parse.urlencode({"client":"gtx","sl":"auto","tl":tl,"dt":"t","q":text}).encode()
-    for a in range(3):
+    if fails>12 or time.time()-T0>BUDGET: return None
+    for a in range(4):
+        ep=(EP[0]+a)%2
         try:
-            r=urllib.request.urlopen(urllib.request.Request("https://translate.googleapis.com/translate_a/single",data=data,headers={"User-Agent":"Mozilla/5.0","Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"}),timeout=20)
-            j=json.loads(r.read().decode()); time.sleep(0.25)
-            return "".join(seg[0] for seg in j[0] if seg[0])
+            out=_gt_call(text,tl,ep); time.sleep(0.15); EP[0]=ep; fails=0  # đếm lỗi liên tiếp
+            return out
         except Exception as e:
-            time.sleep(2*(a+1))
+            time.sleep(1.5*(a+1))
     fails+=1; return None
 def tr_batch(texts,tl):
     """dịch danh sách chuỗi, gộp theo khối ~3500 ký tự, tách bằng dòng mới"""
@@ -55,7 +68,7 @@ for tl in LANGS:
     res=tr_batch(flat,GT[tl])
     for k,x in enumerate(todo):
         t,s=res[2*k],res[2*k+1]
-        if t: TR.setdefault(x["id"],{})[tl]={"t":t,"s":(s if x["summary"] else "")}
+        if t: TR.setdefault(x["id"],{})[tl]={"t":t,"s":((s or "") if x["summary"] else "")}
 ids={x["id"] for x in items}; TR={k:v for k,v in TR.items() if k in ids}
 json.dump(TR,open(TRF,"w"),ensure_ascii=False)
 def loc(x,tl):
@@ -69,7 +82,11 @@ _n=len(items); items=dedup(fresh(items),text=lambda x:loc(x,"vi")[:2])
 from rank import sig as _sig, _jac
 _vs=lambda x:_sig(*loc(x,"vi")[:2])[0]
 items=dedup(items,text=lambda x:loc(x,"en")[:2],extra=lambda a,b:_jac(_vs(a),_vs(b))>=0.35); D["items"]=items
+_now=time.time(); items=[x for x in items if int(x["time"])<=_now+3600 and _now-int(x["time"])<=3*86400]; D["items"]=items  # chặt mốc 72 giờ
 print("cross-lang dedup/fresh:",_n,"->",len(items))
+from rank import score_hot as _sh
+_sh(items,text=lambda x:loc(x,"vi")[0])  # chấm tin nóng trên bản tiếng Việt -> gom được cả nguồn quốc tế; mỗi kênh có tin nổi bật
+print("hot per channel:",{c:sum(1 for x in items if x["channel"]==c and x.get("hot")) for c in sorted({x["channel"] for x in items})})
 # 2) bài chi tiết
 for x in items:
     if not x.get("full"): continue
@@ -108,7 +125,6 @@ def clean(text,tl):
     return t
 # 3) Kịch bản MC: dẫn dắt tự nhiên, không đọc nhãn mục cố định, không lặp "tin nóng"
 import sys, hashlib, random; sys.path.insert(0,os.path.dirname(__file__)); from rank import score_hot, wanted, toks
-if not any(x.get("hot") for x in items): score_hot(items)
 want=wanted(items,AUDIO_PER_CH)
 IMPW=re.compile(r"ảnh hưởng|tác động|dự kiến|dự báo|kỳ vọng|nhận định|cho rằng|rủi ro|cơ hội|nhằm|giúp|impact|expect|forecast|analyst|risk|could|would|aim|影响|预计|预期|认为|风险|机会",re.I)
 DEEPC={"tai-chinh","bat-dong-san","ai","van-hoa"}
@@ -226,10 +242,11 @@ for tl in LANGS:
     for x in items:
         t,s,f=loc(x,tl); y=dict(x,title=t,summary=s)
         if f==1: y["tr"]=x["lang"]
-        if f==-1: y["tr"]="x"
+        if f==-1: continue  # chưa dịch được -> không đưa tin tiếng nước ngoài vào bản ngôn ngữ này
         if x["id"] in AN[tl]: y["an"]=AN[tl][x["id"]]
         L.append(y)
     json.dump(dict(D,items=L,lang=tl),open(f"data/news-{tl}.json","w"),ensure_ascii=False)
+    if tl=="vi": json.dump(dict(D,items=L,lang="vi"),open("data/news.json","w"),ensure_ascii=False)  # news.json = bản tiếng Việt đã dịch
 jobs=[]
 for x in want:
     for tl in LANGS:
