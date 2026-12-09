@@ -15,7 +15,7 @@ jobs:
         env: {GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}"}
         run: |
           set -e
-          ACTIVE=$(gh run list -R "$REPO" --workflow update.yml --json status --jq '[.[]|select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending")]|length' --limit 10)
+          ACTIVE=$(gh run list -R "$REPO" --workflow update.yml --json status --limit 10 --jq '[.[]|select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending")]|length')
           LAST=$(gh run list -R "$REPO" --workflow update.yml --status success --limit 1 --json updatedAt --jq '.[0].updatedAt // empty')
           NOW=$(date +%s); L=$(date -d "${LAST:-1970-01-01T00:00:00Z}" +%s); AGE=$(( (NOW-L)/60 ))
           HR=$(( (10#$(date -u +%H)+7) % 24 ))   # giờ Việt Nam

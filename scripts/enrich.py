@@ -45,7 +45,10 @@ def protect_out(text):
     for n,tk in _PTOK.items():
         if tk.lower() in text.lower(): text=re.sub(re.escape(tk),n,text,flags=re.I)
         if n in _PBAD and re.search(_PBAD[n],text): text=re.sub(_PBAD[n],n,text)
-    return text
+    for n,tk in _PTOK.items():  # token bị chèn khoảng trắng (vd. "FKA twigsZQ")
+        sp=r"\s*".join(re.escape(c) for c in tk)
+        if "ZQ" in text: text=re.sub(sp,n,text,flags=re.I)
+    return re.sub(r"(?<![A-Za-z0-9])[A-Za-z0-9]{3,}ZQ\b","",text).replace("  "," ")  # token bảo vệ tên riêng bị dịch làm hỏng -> bỏ, không để lọt ra ngoài
 def gloss_src(text):
     """trước khi dịch: 'estate' của nghệ sĩ = di sản/thừa kế, không phải bất động sản."""
     text=protect_in(text) if text else text
@@ -59,11 +62,16 @@ def gloss_out(text, tl, src=""):
     """sau khi dịch: sửa 'bất động sản'/'房地产' khi nguồn nói về di sản nghệ sĩ (estate)."""
     if not text: return text
     text=protect_out(text); src=src or ""
-    if not re.search(r"\bestate\b|legacy \(inheritance\)|Gram Parsons", src, re.I): return text
+    _s=re.sub(r"\b(real|housing|commercial|residential|industrial)[- ]estate\b","",src,flags=re.I)  # "real estate" = bất động sản, không phải di sản
+    if tl=="vi" and re.search(r"\b(real|housing|commercial|residential|industrial)[- ]estate\b",src,re.I) and not re.search(r"\bestate\b",_s,re.I):
+        return re.sub(r"(lĩnh vực|ngành|thị trường|khu|dự án|bất động)\s+di sản", r"\1 bất động sản", text, flags=re.I)  # sửa bản dịch cũ bị đổi nhầm
+    if tl=="zh" and re.search(r"\b(real|housing|commercial|residential|industrial)[- ]estate\b",src,re.I) and not re.search(r"\bestate\b",_s,re.I):
+        return re.sub(r"遗产(?=(行业|市场|领域|板块|公司|开发|项目))", "房地产", text)
+    if not re.search(r"\bestate\b|legacy \(inheritance\)|Gram Parsons", _s, re.I): return text
+    if tl=="vi" and re.search(r"bất động sản",src): return text  # nguồn tiếng Việt đã ghi bất động sản
     if tl=="vi":
         text=re.sub(r"(di sản|tài sản)\s+bất động sản", "di sản", text, flags=re.I)
         text=re.sub(r"bất động sản(?=\s+(của\s+)?([A-ZÀ-Ỹ]|Gram Parsons|nghệ sĩ|nhạc sĩ|ca sĩ|diễn viên))", "di sản", text, flags=re.I)
-        text=re.sub(r"bất động sản", "di sản", text)
     elif tl=="zh":
         text=re.sub(r"房地产|不动产|地产", "遗产", text)
     return text
@@ -197,6 +205,20 @@ def clean(text,tl):
     t=re.sub(r"\s*/\s*",", ",t) if tl!="vi" else t.replace("/"," ")
     t=re.sub(r"\s+([,.!?;:])",r"\1",t); t=re.sub(r"\s{2,}"," ",t).strip()
     return t
+# Dọn bài chi tiết mồ côi trong data/articles (bài không còn hiển thị) và bài có nội dung lỗi mã hóa
+_live={x["id"] for x in items}; _rm=0
+for f in os.listdir("data/articles"):
+    p="data/articles/"+f; iid=f.split(".")[0]
+    bad=iid not in _live
+    if not bad and f.endswith(".json"):
+        try:
+            a=json.load(open(p)); bad=garbled(" ".join(q for k in ("vi","en","zh","orig") if isinstance(a.get(k),list) for q in a[k]))
+        except Exception: bad=True
+    if bad:
+        os.remove(p); _rm+=1
+        for x in items:
+            if x["id"]==iid: x.pop("full",None)
+print("articles removed (mồ côi/lỗi mã hóa):",_rm)
 # 3) Kịch bản MC: dẫn dắt tự nhiên, không đọc nhãn mục cố định, không lặp "tin nóng"
 import sys, hashlib, random; sys.path.insert(0,os.path.dirname(__file__)); from rank import score_hot, wanted, toks
 want=sorted(wanted(items,AUDIO_PER_CH),key=lambda x:(-int(bool(x.get("hot"))),-int(x["time"])))[:AUDIO_MAX]
@@ -383,7 +405,7 @@ res=asyncio.run(run()) if jobs else []
 from concurrent.futures import ThreadPoolExecutor as _TP
 _todo=[r for r in res if r and not os.path.exists(r+".c")]
 def _c(r):
-    if time.time()-T0<TTS_BUDGET+330: compress(r)
+    if time.time()-T0<TTS_BUDGET+240: compress(r)
 with _TP(3) as _ex: list(_ex.map(_c,_todo))
 _tot=0
 for k,r in enumerate(res):
@@ -402,5 +424,6 @@ for j,ok in zip(jobs,res):
 for f in os.listdir("cache/audio"):
     if f!=".rev" and f.rsplit(".",1)[0] not in keep: os.remove("cache/audio/"+f)
 for tl in LANGS: json.dump(IDX[tl],open(f"data/audio/{tl}.json","w"),ensure_ascii=False)
+
 size=sum(os.path.getsize("data/audio/"+f) for f in os.listdir("data/audio"))
 print('hot',sum(1 for x in items if x.get('hot')),'mc scripts',len(AN['vi']));print(f"tr ok: {sum(len(v) for v in TR.values())} entries, fails={fails}; audio {sum(1 for r in res if r)}/{len(jobs)} files (mới {STAT['gen']}, sẵn cache {STAT['hit']}, bỏ/chờ {STAT['skip']}, nén {STAT['comp']}), {size/1e6:.1f} MB; {time.time()-T0:.0f}s")

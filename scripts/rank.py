@@ -227,7 +227,9 @@ def garbled(t):
     if len(t)<20: return False
     if len(_MOJI.findall(t))>=2: return True
     L=sum(1 for c in t if c.isalpha() or c.isspace() or c.isdigit() or c in ".,;:!?-–()%\"'’“”/&$€£+")
-    return L/len(t)<0.88
+    if L/len(t)<0.88: return True
+    A=sum(1 for c in t if c.isalpha())
+    return A/len(t)<0.45  # dữ liệu nhị phân/nén bị đọc nhầm thành chữ: rất ít chữ cái
 def decode_html(b,ctype=""):
     """giải mã trang web: ưu tiên charset khai báo, rồi UTF-8 chặt; nếu bị mã hóa lại 2 lần (mojibake) thì sửa."""
     import gzip

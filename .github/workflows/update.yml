@@ -32,7 +32,7 @@ jobs:
         run: python scripts/fetch.py
       # Dịch + giọng MC có ngân sách thời gian (dịch 9 phút, giọng 23 phút); hết hạn thì dùng phần đã có trong cache và ĐĂNG NGAY
       - name: Dịch và tạo giọng MC (có giới hạn thời gian)
-        timeout-minutes: 30
+        timeout-minutes: 33
         continue-on-error: true
         run: python scripts/enrich.py
       - name: Kiểm tra dữ liệu trước khi đăng
