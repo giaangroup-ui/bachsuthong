@@ -360,7 +360,7 @@ FFMPEG=shutil.which("ffmpeg"); STAT={"gen":0,"hit":0,"skip":0,"comp":0}
 def compress(base):
     """nén mp3 giọng đọc: mono, MP3_KBPS kbps (giảm ~1/3 dung lượng); đánh dấu bằng file base.c để không nén lại"""
     if not FFMPEG or os.path.exists(base+".c") or not os.path.exists(base+".mp3"): return
-    tmp=base+".tmp.mp3"
+    tmp=base+".c.tmp.mp3"  # đuôi .mp3 để ffmpeg nhận đúng định dạng đầu ra
     try:
         r=subprocess.run([FFMPEG,"-y","-loglevel","error","-i",base+".mp3","-vn","-ac","1","-ar","24000","-b:a",MP3_KBPS+"k","-f","mp3",tmp],timeout=60,capture_output=True)
         if r.returncode==0 and 2000<os.path.getsize(tmp)<os.path.getsize(base+".mp3"): os.replace(tmp,base+".mp3"); STAT["comp"]+=1
