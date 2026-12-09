@@ -1,39 +1,68 @@
 name: Cập nhật tin
 on:
-  # 2 giờ/lần, lệch phút 17 để tránh giờ cao điểm (phút 0/30) — GitHub hay bỏ/hoãn lịch */30 khi tải cao.
-  # Mỗi lượt chạy ~20–35 phút nên 2 giờ không bao giờ chồng lượt.
-  schedule: [{cron: "17 */2 * * *"}]
+  # Mỗi giờ (phút 23, tránh giờ cao điểm 0/30) trong khung 05:00–23:00 giờ Việt Nam (22:00–16:00 UTC),
+  # cộng 3 lượt ban đêm (00:13, 02:13, 04:13 giờ VN). GitHub hay trễ/bỏ lịch -> có thêm workflow canh (watchdog.yml) tự kích khi bản đăng cũ > 3 giờ.
+  schedule:
+    - cron: "23 22,23,0-16 * * *"
+    - cron: "13 17,19,21 * * *"
   workflow_dispatch:
   push: {branches: [main]}
 permissions: {contents: read, pages: write, id-token: write}
+# Không chồng lượt: lượt đang chạy được chạy hết, chỉ giữ 1 lượt chờ (lượt chờ cũ bị thay bằng lượt mới)
 concurrency: {group: news, cancel-in-progress: false}
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
       - run: pip install trafilatura edge-tts
-      - uses: actions/cache@v4
+      - name: Khôi phục cache (bản dịch, bài, giọng MC)
+        uses: actions/cache/restore@v4
         with:
           path: cache
           key: bst-cache-${{ github.run_id }}
           restore-keys: bst-cache-
       - run: python scripts/market.py || echo 'market data failed'
-      - run: python scripts/fetch.py
-      - run: python scripts/enrich.py
-      - run: mkdir -p _site && cp -r index.html manifest.webmanifest sw.js icons pi data .nojekyll _site/ && du -sh _site _site/data/audio
+      # Lấy tin mới: nếu lỗi/quá ít nguồn/không có tin mới -> job LỖI, không đăng (trang cũ giữ nguyên, watchdog sẽ chạy lại)
+      - name: Lấy tin
+        timeout-minutes: 12
+        run: python scripts/fetch.py
+      # Dịch + giọng MC có ngân sách thời gian (dịch 9 phút, giọng 23 phút); hết hạn thì dùng phần đã có trong cache và ĐĂNG NGAY
+      - name: Dịch và tạo giọng MC (có giới hạn thời gian)
+        timeout-minutes: 30
+        continue-on-error: true
+        run: python scripts/enrich.py
+      - name: Kiểm tra dữ liệu trước khi đăng
+        run: |
+          python - <<'PY'
+          import json,time
+          for l in ("vi","en","zh"):
+              D=json.load(open(f"data/news-{l}.json")); n=len(D["items"])
+              new=max(x["time"] for x in D["items"]); old=min(x["time"] for x in D["items"])
+              print(l,n,"tin; mới nhất cách %.1f giờ; cũ nhất %.1f giờ"%((time.time()-new)/3600,(time.time()-old)/3600))
+              assert n>=100 and time.time()-new<8*3600 and time.time()-old<72*3600,(l,"dữ liệu không đạt")
+          PY
+      - run: mkdir -p _site && cp -r index.html manifest.webmanifest sw.js icons pi data .nojekyll _site/ && du -sh _site _site/data/audio && test $(du -sm _site | cut -f1) -lt 900
       - name: Ghi phiên bản
         run: |
           V=${GITHUB_SHA::12}
           sed -i "s/__APP_VERSION__/$V/g" _site/index.html
-          echo "{\"v\":\"$V\",\"built\":\"$(date -u +%FT%TZ)\"}" > _site/version.json
+          NEW=$(python -c 'import json;print(max(x["time"] for x in json.load(open("data/news-vi.json"))["items"]))')
+          echo "{\"v\":\"$V\",\"built\":\"$(date -u +%FT%TZ)\",\"newest\":$NEW}" > _site/version.json
           cat _site/version.json
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with: {path: _site, retention-days: 1}
+      # Lưu cache kể cả khi các bước sau lỗi/bị hủy, để lượt sau không phải làm lại từ đầu
+      - name: Lưu cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: cache
+          key: bst-cache-${{ github.run_id }}
   # Tách job deploy: artifact đã được đăng ký xong trước khi deploy truy vấn
   # (lỗi cũ "No artifacts named github-pages" do deploy hỏi API chỉ 0,3 giây sau khi upload).
   deploy:

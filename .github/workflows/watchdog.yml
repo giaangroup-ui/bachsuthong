@@ -1,0 +1,26 @@
+name: Canh cập nhật
+# Workflow nhẹ: nếu bản đăng gần nhất quá cũ (> 3 giờ ban ngày / > 6 giờ ban đêm) mà không có lượt cập nhật nào đang chạy/chờ -> tự kích update.yml.
+# Cron của GitHub hay trễ hoặc bị bỏ; workflow này chạy vài giây nên rất ít khi bị trễ, và có lịch riêng lệch phút.
+on:
+  schedule: [{cron: "7,37 * * * *"}]
+  workflow_dispatch:
+permissions: {actions: write, contents: read}
+concurrency: {group: watchdog, cancel-in-progress: true}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Kiểm tra và kích lượt cập nhật nếu cần
+        env: {GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}"}
+        run: |
+          set -e
+          ACTIVE=$(gh run list -R "$REPO" --workflow update.yml --json status --jq '[.[]|select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="pending")]|length' --limit 10)
+          LAST=$(gh run list -R "$REPO" --workflow update.yml --status success --limit 1 --json updatedAt --jq '.[0].updatedAt // empty')
+          NOW=$(date +%s); L=$(date -d "${LAST:-1970-01-01T00:00:00Z}" +%s); AGE=$(( (NOW-L)/60 ))
+          HR=$(( (10#$(date -u +%H)+7) % 24 ))   # giờ Việt Nam
+          if [ "$HR" -ge 5 ] && [ "$HR" -lt 23 ]; then LIM=180; else LIM=360; fi
+          echo "lượt thành công gần nhất: ${LAST:-không có} (cách $AGE phút), giới hạn $LIM phút, đang chạy/chờ: $ACTIVE"
+          if [ "$ACTIVE" = "0" ] && [ "$AGE" -gt "$LIM" ]; then
+            echo "Quá cũ -> kích update.yml"; gh workflow run update.yml -R "$REPO" --ref main
+          else echo "Ổn, không cần kích."; fi

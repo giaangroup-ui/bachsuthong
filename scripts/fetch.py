@@ -5,15 +5,15 @@ FEEDS = {
  "the-gioi": [("VnExpress","https://vnexpress.net/rss/the-gioi.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/the-gioi.rss"),("VnEconomy","https://vneconomy.vn/kinh-te-the-gioi.rss"),("BBC Business","https://feeds.bbci.co.uk/news/business/rss.xml"),("CNBC","https://www.cnbc.com/id/100003114/device/rss/rss.html"),("MarketWatch","https://feeds.content.dowjones.io/public/rss/mw_topstories")],
  "thoi-su": [("VnExpress","https://vnexpress.net/rss/thoi-su.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/thoi-su.rss"),("Thanh Niên","https://thanhnien.vn/rss/thoi-su.rss"),("VietNamNet","https://vietnamnet.vn/thoi-su.rss")],
  "kinh-te-vn": [("VnExpress","https://vnexpress.net/rss/kinh-doanh.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/kinh-doanh.rss"),("Thanh Niên","https://thanhnien.vn/rss/kinh-te.rss"),("VietNamNet","https://vietnamnet.vn/kinh-doanh.rss"),("CafeF","https://cafef.vn/vi-mo-dau-tu.rss"),("VnEconomy","https://vneconomy.vn/dau-tu.rss")],
- "tai-chinh": [("CafeF","https://cafef.vn/thi-truong-chung-khoan.rss"),("CafeF","https://cafef.vn/doanh-nghiep.rss"),("CafeF","https://cafef.vn/tai-chinh-ngan-hang.rss"),("CafeF","https://cafef.vn/tai-chinh-quoc-te.rss"),("VnEconomy","https://vneconomy.vn/chung-khoan.rss"),("Vietstock","https://vietstock.vn/830/chung-khoan/co-phieu.rss"),("Vietstock","https://vietstock.vn/1636/nhan-dinh-phan-tich/nhan-dinh-thi-truong.rss"),("Vietstock","https://vietstock.vn/737/doanh-nghiep/hoat-dong-kinh-doanh.rss"),("Vietstock","https://vietstock.vn/772/the-gioi/chung-khoan-the-gioi.rss"),("Vietstock","https://vietstock.vn/761/kinh-te/vi-mo.rss"),("Đầu tư Chứng khoán","https://www.tinnhanhchungkhoan.vn/rss/chung-khoan-1.rss"),("Thanh Niên","https://thanhnien.vn/rss/kinh-te/chung-khoan.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/tai-chinh.rss"),("CNBC","https://www.cnbc.com/id/15839069/device/rss/rss.html"),("MarketWatch","https://feeds.content.dowjones.io/public/rss/mw_marketpulse"),("Investing.com","https://www.investing.com/rss/news_25.rss")],
- "ai": [("VnExpress","https://vnexpress.net/rss/so-hoa.rss","ai"),("VnExpress","https://vnexpress.net/rss/khoa-hoc-cong-nghe.rss","ai"),("Tuổi Trẻ","https://tuoitre.vn/rss/cong-nghe.rss","ai"),("Thanh Niên","https://thanhnien.vn/rss/cong-nghe.rss","ai"),("VietNamNet","https://vietnamnet.vn/cong-nghe.rss","ai"),
-   ("TechCrunch","https://techcrunch.com/category/artificial-intelligence/feed/"),("The Verge","https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"),("MIT Technology Review","https://www.technologyreview.com/topic/artificial-intelligence/feed"),("Ars Technica","https://arstechnica.com/ai/feed/"),("Wired","https://www.wired.com/feed/tag/ai/latest/rss"),("Google DeepMind","https://deepmind.google/blog/rss.xml"),("BBC Technology","https://feeds.bbci.co.uk/news/technology/rss.xml","ai"),("Hugging Face","https://huggingface.co/blog/feed.xml"),("OpenAI","https://openai.com/news/rss.xml")],
+ "tai-chinh": [("CafeF","https://cafef.vn/thi-truong-chung-khoan.rss"),("CafeF","https://cafef.vn/doanh-nghiep.rss"),("CafeF","https://cafef.vn/tai-chinh-ngan-hang.rss"),("CafeF","https://cafef.vn/tai-chinh-quoc-te.rss"),("VnEconomy","https://vneconomy.vn/chung-khoan.rss"),("Vietstock","https://vietstock.vn/830/chung-khoan/co-phieu.rss"),("Vietstock","https://vietstock.vn/1636/nhan-dinh-phan-tich/nhan-dinh-thi-truong.rss"),("Vietstock","https://vietstock.vn/737/doanh-nghiep/hoat-dong-kinh-doanh.rss"),("Vietstock","https://vietstock.vn/772/the-gioi/chung-khoan-the-gioi.rss"),("Vietstock","https://vietstock.vn/761/kinh-te/vi-mo.rss"),("Đầu tư Chứng khoán","https://www.tinnhanhchungkhoan.vn/rss/chung-khoan-1.rss"),("Thanh Niên","https://thanhnien.vn/rss/kinh-te/chung-khoan.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/tai-chinh.rss"),("CNBC","https://www.cnbc.com/id/15839069/device/rss/rss.html"),("MarketWatch","https://feeds.content.dowjones.io/public/rss/RSSMarketsMain"),("Investing.com","https://www.investing.com/rss/news_25.rss")],
+ "ai": [("VnExpress","https://vnexpress.net/rss/so-hoa.rss","ai"),("VnExpress","https://vnexpress.net/rss/khoa-hoc-cong-nghe.rss","ai"),("Tuổi Trẻ","https://tuoitre.vn/rss/cong-nghe.rss","ai"),("Thanh Niên","https://thanhnien.vn/rss/cong-nghe.rss","ai"),("Dân trí","https://dantri.com.vn/rss/cong-nghe.rss","ai"),
+   ("TechCrunch","https://techcrunch.com/category/artificial-intelligence/feed/","ai"),("The Verge","https://www.theverge.com/rss/ai-artificial-intelligence/index.xml","ai"),("MIT Technology Review","https://www.technologyreview.com/topic/artificial-intelligence/feed"),("MIT Technology Review","https://www.technologyreview.com/feed/","ai"),("Google AI","https://blog.google/technology/ai/rss/"),("Ars Technica","https://arstechnica.com/ai/feed/","ai"),("Wired","https://www.wired.com/feed/tag/ai/latest/rss","ai"),("Google DeepMind","https://deepmind.google/blog/rss.xml"),("BBC Technology","https://feeds.bbci.co.uk/news/technology/rss.xml","ai"),("Hugging Face","https://huggingface.co/blog/feed.xml"),("OpenAI","https://openai.com/news/rss.xml")],
  "van-hoa": [("VnExpress","https://vnexpress.net/rss/giai-tri.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/giai-tri.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/van-hoa.rss"),("Thanh Niên","https://thanhnien.vn/rss/giai-tri.rss"),("Thanh Niên","https://thanhnien.vn/rss/van-hoa.rss"),("VietNamNet","https://vietnamnet.vn/giai-tri.rss"),
    ("VTV","https://vtv.vn/rss/van-hoa-giai-tri.rss"),("Vietnamplus","https://www.vietnamplus.vn/rss/vanhoa-215.rss"),("Vietnamplus","https://www.vietnamplus.vn/rss/vanhoa/dienanh-293.rss"),("Vietnamplus","https://www.vietnamplus.vn/rss/vanhoa/amnhac-321.rss"),("Dân trí","https://dantri.com.vn/rss/giai-tri.rss"),("Znews","https://znews.vn/rss/giai-tri.rss"),("Tiền Phong","https://tienphong.vn/rss/giai-tri-36.rss"),("Báo Văn hóa","https://baovanhoa.vn/rss/van-hoa.rss"),("Kenh14","https://kenh14.vn/star.rss"),("Kenh14","https://kenh14.vn/cine.rss"),("Kenh14","https://kenh14.vn/musik.rss"),
    ("Variety","https://variety.com/feed/"),("The Hollywood Reporter","https://www.hollywoodreporter.com/feed/"),("Deadline","https://deadline.com/feed/"),("Pitchfork","https://pitchfork.com/feed/feed-news/rss"),("NME","https://www.nme.com/feed"),("Rolling Stone","https://www.rollingstone.com/music/feed/"),("Billboard","https://www.billboard.com/feed/"),("The Guardian","https://www.theguardian.com/culture/rss"),("The Guardian","https://www.theguardian.com/film/rss"),("The Guardian","https://www.theguardian.com/books/rss")],
- "bat-dong-san": [("CafeF","https://cafef.vn/bat-dong-san.rss"),("VnExpress","https://vnexpress.net/rss/bat-dong-san.rss"),("VnEconomy","https://vneconomy.vn/dia-oc.rss"),("Vietstock","https://vietstock.vn/4186/bat-dong-san/thi-truong-nha-dat.rss"),("Đầu tư Chứng khoán","https://www.tinnhanhchungkhoan.vn/rss/bat-dong-san-11.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/nha-dat.rss"),("Thanh Niên","https://thanhnien.vn/rss/kinh-te/dia-oc.rss"),("Báo Xây dựng","https://baoxaydung.vn/rss/bat-dong-san.rss"),("Dân trí","https://dantri.com.vn/rss/bat-dong-san.rss"),("VietNamNet","https://vietnamnet.vn/bat-dong-san.rss")],
+ "bat-dong-san": [("CafeF","https://cafef.vn/bat-dong-san.rss"),("VnExpress","https://vnexpress.net/rss/bat-dong-san.rss"),("VnEconomy","https://vneconomy.vn/dia-oc.rss"),("Vietstock","https://vietstock.vn/4186/bat-dong-san/thi-truong-nha-dat.rss"),("Đầu tư Chứng khoán","https://www.tinnhanhchungkhoan.vn/rss/bat-dong-san-2.rss"),("Tuổi Trẻ","https://tuoitre.vn/rss/nha-dat.rss"),("Thanh Niên","https://thanhnien.vn/rss/kinh-te/dia-oc.rss"),("Báo Xây dựng","https://baoxaydung.vn/rss/bat-dong-san.rss"),("Dân trí","https://dantri.com.vn/rss/bat-dong-san.rss"),("VietNamNet","https://vietnamnet.vn/bat-dong-san.rss")],
 }
-MAXPER=40; MAXAGE=3*86400
+MAXPER=40; MAXAGE=68*3600  # khớp rank.MAXAGE (68 giờ)
 DEEP={"ai","van-hoa","tai-chinh","bat-dong-san"}
 def clean(s):
     s=html.unescape(html.unescape(re.sub(r"<[^>]+>"," ",s or ""))); return re.sub(r"\s+"," ",s).strip()
@@ -42,6 +42,8 @@ def sub_of(ch,txt,src):
 # ---- Lọc tin không phải tin tức (hỏi đáp, quảng bá, bản tin email, mẹo cá nhân, trò chơi...) ----
 JUNK_T=re.compile(r"^(Submit your questions|Ask (an?|the|me)\b|Dear\b|Quiz\b|Watch live|Live updates?|Listen\b)|\bQ&A\b|\bAMA\b|newsletter|podcast\b|\bquiz\b|crossword|Wordle|Connections.{0,3} answers|answers? and hints|hints? (and|for) today|horoscope|promo code|coupon|gift guide|Black Friday deals?|Cyber Monday deals?|best .{0,40}(to buy|deals?)\b|Jim Cramer|Cramer['’]s|Moneyist|sponsored|webinar|"
   r"^(I['’]m|I['’]ve|I have|I was|I want|I need|My |We['’]re|We['’]ve|Should I|Am I|Can I|How do I|Do I|Help!|Is it (wrong|okay|ok))\b|^(A|An) \d+-year-old|\bHere are (the )?\d+\b|^\d+ (things|ways|tips|reasons|best)\b|"
+  r"Framed.{0,20}answer|answer today|today[’']s (puzzle|answer)|Strands|Spelling Bee|Mini crossword|DIRECTV|DirecTV|\bpromo\b|\bdeals? (on|for|at)\b|"
+  r"401\(k\)|\bIRA\b|retirement (savings|plan|account)|financial planners?|Social Security|\bMedicare\b|your (savings|taxes|retirement|paycheck)|how much (to|should) (spend|save)|\bbudget(ing)?\b.{0,20}(tips?|hobby)|credit[- ]card (offer|debt)|mortgage rates today|student loans?|Christmas bonus|who gets it|^Why you (should|shouldn)|tips? (for|to) (save|saving)|"
   r"^(Gửi câu hỏi|Hỏi đáp|Bạn đọc hỏi|Tư vấn:|Mời bạn đọc)|là ngày gì\??$|Đáp án|giải đố|tử vi|cung hoàng đạo|xem ngày tốt|con số may mắn|mã giảm giá|^Trực tiếp:|^Tôi (có|nên|muốn|đang|đã|là)\b",re.I)
 JUNK_L=re.compile(r"/(opinion|opinions|op-ed|commentary|columnists?|personal-finance|advice|moneyist|picks|deals|shopping|coupons|sponsored|podcasts?|video|videos|live|livestream[^/]*|investingclub|newsletters?|quiz|puzzles?|games?)(/|$)|/story/livestream|wordle|crossword",re.I)
 def junk(t,link): return bool(JUNK_T.search(t or "")) or bool(JUNK_L.search(link or ""))
@@ -50,8 +52,14 @@ VH_NEG=re.compile(r"sạt lở|lũ quét|lũ lụt|ngập lụt|\blũ\b|bão s�
   r"landslide|flood|earthquake|hurricane|wildfire|emergency|evacuat|crash|killed|shooting|stabbing|arrested|indicted|murder|election|parliament|senate|congress|tariff|stocks?\b|football|soccer|NFL|NBA|Premier League",re.I)
 VH_POS=re.compile(r"phim|điện ảnh|ca sĩ|nhạc|MV\b|album|concert|liveshow|nghệ sĩ|diễn viên|đạo diễn|sao |showbiz|hoa hậu|hoa khôi|á hậu|người mẫu|NSND|NSƯT|văn hóa|nghệ thuật|di sản|lễ hội|bảo tàng|triển lãm|sân khấu|sách|văn học|nhà văn|giải thưởng|liên hoan|idol|K-?pop|rapper|"
   r"film|movie|actor|actress|singer|music|album|song|concert|tour\b|director|Hollywood|Netflix|series|TV\b|show\b|festival|Oscar|Grammy|Emmy|book|novel|museum|art\b|celebrity|star\b|band\b|trailer|box office",re.I)
+BDS_POS=re.compile(r"bất động sản|\bBĐS\b|nhà đất|địa ốc|căn hộ|chung cư|nhà ở|đất nền|đất đai|quy hoạch|dự án|khu đô thị|đô thị|biệt thự|liền kề|shophouse|mặt bằng|văn phòng cho thuê|sổ đỏ|sổ hồng|giá nhà|thị trường nhà|cho thuê|môi giới|chủ đầu tư|khu công nghiệp|condotel|nghỉ dưỡng|tái định cư|nhà xã hội|Luật Đất đai|bảng giá đất|tiền sử dụng đất|vay mua nhà|tòa nhà|tháp |real estate|property|housing|apartment|homebuyers?|\bhomes?\b",re.I)
+BDS_STRONG=re.compile(r"bất động sản|\bBĐS\b|nhà đất|địa ốc|căn hộ|chung cư|đất nền|khu đô thị|dự án|sổ đỏ|sổ hồng|nhà ở|biệt thự|liền kề|real estate|housing",re.I)
+BDS_NEG=re.compile(r"mẹo|trang trí|phong thủy|loại cây|cây (trồng|cảnh|phát tài|lộc)|tài lộc|dọn dẹp|vệ sinh|phòng tắm|nhà bếp|giặt|bệnh viện|sáp nhập|tinh gọn|đơn vị sự nghiệp|phát hành riêng lẻ|chào bán (cổ phiếu|riêng)|trái phiếu|thu phí|trạm (BOT|thu phí)|phí (cao tốc|đường bộ)|cháy|hỏa hoạn|đu đủ|nhà máy giày|ly hôn|hôn nhân|nuôi trồng|nông sản|tăng vốn|cổ đông|đại hội đồng",re.I)
 def off_topic(ch,t,s):
     if ch=="van-hoa": return bool(VH_NEG.search(t)) and not VH_POS.search(t)
+    if ch=="bat-dong-san":
+        if BDS_NEG.search(t) and not BDS_STRONG.search(t): return True
+        return not BDS_POS.search(t+" "+(s or ""))
     return False
 CITY=[("hn",r"Hà Nội|Thủ đô|Hanoi"),("hcm",r"TP\.? ?HCM|TP\.? ?Hồ Chí Minh|Sài Gòn|Thủ Đức|Ho Chi Minh"),("dn",r"Đà Nẵng|Da Nang")]
 try: KT=set(json.load(open("data/market.json"))["tk"])
@@ -88,7 +96,7 @@ for ch, feeds in FEEDS.items():
                     if att==2: raise
                     time.sleep(1.5)
             if data[:2]==b"\x1f\x8b": data=gzip.decompress(data)
-            root=ET.fromstring(data); n=0
+            root=ET.fromstring(data.lstrip(b"\xef\xbb\xbf \r\n\t")); n=0
             for it in list(root.iter("item"))+list(root.iter(A+"entry")):
                 if it.tag==A+"entry":
                     g=lambda k:(it.findtext(A+k) or "")
@@ -117,9 +125,9 @@ for ch, feeds in FEEDS.items():
             ok.append([src,url,n])
         except Exception as e:
             bad.append([src,url,str(e)[:80]])
-import sys; sys.path.insert(0,os.path.dirname(__file__)); from rank import dedup, MAXAGE as _MA
+import sys; sys.path.insert(0,os.path.dirname(__file__)); from rank import dedup, topic_dedup, garbled, decode_html, MAXAGE as _MA
 now=time.time()
-out=dedup([x for x in items if x["title"] and x["time"]<=now+3600 and now-x["time"]<=_MA])  # chống trùng: mỗi cụm giữ 1 bài nguồn uy tín
+out=topic_dedup(dedup([x for x in items if x["title"] and x["time"]<=now+3600 and now-x["time"]<=_MA and not garbled(x["title"]+" "+x["summary"])]))  # chống trùng: mỗi cụm giữ 1 bài nguồn uy tín
 print("filtered junk/off-topic:",drop[0],"| dedup:",len(items),"->",len(out))
 
 PERCH=100
@@ -142,15 +150,16 @@ want=[]
 for ch in FEEDS:
     want+= [x for x in out if x["channel"]==ch][:DEEPN if ch in DEEP else TOPN]
 _w={x["id"] for x in want}
-want+=[x for x in wanted(out,int(os.environ.get("AUDIO_PER_CH","12"))) if x["id"] not in _w]  # bài sẽ được MC phân tích cần nội dung đầy đủ
+want+=[x for x in wanted(out,int(os.environ.get("AUDIO_PER_CH","30"))) if x["id"] not in _w]  # bài sẽ được MC phân tích cần nội dung đầy đủ
 def extract(x):
     p=f"{ART}/{x['id']}.json"
     if os.path.exists(p): return True
     try:
         import trafilatura
         req=urllib.request.Request(x["link"],headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36"})
-        raw=urllib.request.urlopen(req,timeout=20).read().decode("utf-8","ignore")
+        rs=urllib.request.urlopen(req,timeout=20); raw=decode_html(rs.read(),rs.headers.get("Content-Type",""))
         txt=trafilatura.extract(raw,include_comments=False,include_tables=False,favor_precision=True) or ""
+        if garbled(txt): return False  # văn bản lỗi mã hóa -> không dùng làm bài đầy đủ (MC không đọc rác)
         dp=x["channel"] in DEEP
         paras=[q.strip() for q in txt.split("\n") if len(q.strip())>40][:15 if dp else 8]
         if not paras: return False
@@ -168,7 +177,7 @@ for x,r in zip(want,res):
     if r: x["full"]=1
 keep={x["id"] for x in out if x.get("full")}
 for f in os.listdir(ART):
-    if f[:-5] not in keep: os.remove(ART+"/"+f)
+    if f.split(".")[0] not in keep: os.remove(ART+"/"+f)  # giữ cả file dịch <id>.tr.json của bài còn hiển thị (trước đây bị xóa mỗi lượt -> dịch lại toàn bộ)
 for x in out:
     if not x.get("full") and os.path.exists(f"{ART}/{x['id']}.json"): x["full"]=1
     if x.get("full"):
@@ -179,3 +188,8 @@ for x in out:
 print("articles:",sum(res),"/",len(want))
 json.dump(dict(updated=int(now),sources_ok=ok,sources_failed=bad,items=out),open("data/news.json","w"),ensure_ascii=False)
 print(len(out),"items; ok",len(ok),"failed",bad)
+
+# Cổng kiểm tra: KHÔNG đăng nếu lượt lấy tin hỏng (quá ít nguồn/quá ít tin/không có tin mới) -> job lỗi, trang cũ giữ nguyên, workflow dự phòng sẽ chạy lại
+_tot=sum(len(v) for v in FEEDS.values()); _newest=max([x["time"] for x in out] or [0])
+if len(ok)<0.6*_tot or len(out)<150 or time.time()-_newest>8*3600:
+    print("FETCH QUA XAU: nguon ok",len(ok),"/",_tot,"| tin",len(out),"| tin moi nhat cach",round((time.time()-_newest)/3600,1),"gio"); raise SystemExit(1)

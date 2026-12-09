@@ -10,7 +10,63 @@ VOICES={"vi":{c:{"f":"vi-VN-HoaiMyNeural","m":"vi-VN-NamMinhNeural"} for c in ["
 STYLE={"tai-chinh":("+7%","+0Hz"),"bat-dong-san":("+3%","+0Hz"),"thoi-su":("+3%","+0Hz"),"the-gioi":("+2%","-1Hz"),"kinh-te-vn":("+3%","+0Hz"),"ai":("+5%","+2Hz"),"van-hoa":("-4%","-2Hz")}
 def voice(tl,ch,g): return VOICES[tl].get(ch,VOICES[tl]["thoi-su"])[g]
 TTS_REV="2"  # đổi khi đổi cách chuẩn hoá văn bản -> tạo lại audio
-AUDIO_PER_CH=int(os.environ.get("AUDIO_PER_CH","12")); T0=time.time(); BUDGET=float(os.environ.get("BUDGET","900"))
+AUDIO_PER_CH=int(os.environ.get("AUDIO_PER_CH","30")); AUDIO_MAX=int(os.environ.get("AUDIO_MAX","280")); T0=time.time()
+# Ngân sách thời gian (giây tính từ lúc bắt đầu): hết hạn thì NGỪNG tạo bản dịch/giọng mới, dùng bản đã có trong cache và đăng ngay.
+BUDGET=float(os.environ.get("BUDGET","540"))          # dịch tiêu đề/tóm tắt/bài
+TTS_BUDGET=float(os.environ.get("TTS_BUDGET","1380"))  # tạo giọng MC mới (23 phút)
+AUDIO_BYTES_MAX=int(float(os.environ.get("AUDIO_MB_MAX","520"))*1e6)  # trần dung lượng mp3 (GitHub Pages ≤ 1 GB)
+MP3_KBPS=os.environ.get("MP3_KBPS","32")  # mono 32 kbps cho giọng đọc
+
+# ---- ngôn ngữ, kiểm dịch, từ điển "estate" (di sản nghệ sĩ ≠ bất động sản) ----
+VI_RE=re.compile(r"[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹĂÂĐÊÔƠƯÀÁẠẢÃÈÉẸẺẼÌÍỊỈĨÒÓỌỎÕÙÚỤỦŨỲÝỴỶỸ]")
+CJK_RE=re.compile(r"[\u4e00-\u9fff]")
+def lang_of(t):
+    t=t or ""
+    if VI_RE.search(t): return "vi"
+    if CJK_RE.search(t): return "zh"
+    return "en"
+def ok_tr(text, tl, src=""):
+    """bản dịch phải đúng ngôn ngữ đích; nếu GT trả về nguyên văn thì coi như lỗi."""
+    if not (text or "").strip(): return False
+    if src and text.strip()==src.strip() and tl!="en": return False
+    if tl=="zh": return bool(CJK_RE.search(text))
+    if tl=="vi": return bool(VI_RE.search(text))
+    if tl=="en": return (not CJK_RE.search(text)) and (not VI_RE.search(text)) and bool(re.search(r"[A-Za-z]{3,}", text))
+    return True
+# tên riêng không được dịch (vd. "FKA twigs" bị dịch thành "cành cây")
+PROTECT=["FKA twigs","Wu-Tang Clan","The Weeknd","Green Day","Pearl Jam","Black Sabbath","Pink Floyd","Sex Pistols","Nine Inch Nails","Foo Fighters","Blue Origin","Gram Parsons","Linkin Park","Bad Bunny","Tame Impala","Arctic Monkeys","Sleep Token","Deftones","Stray Kids","Red Velvet","BlackPink","NewJeans"]
+_PTOK={n:"".join(c for c in n if c.isalnum())+"ZQ" for n in PROTECT}
+_PBAD={"FKA twigs":r"FKA\s*(?:cành(?: cây)?|nhánh(?: cây)?|que|gậy|树枝|小树枝|细枝|枝条|twigs)"}
+def protect_in(text):
+    for n,tk in _PTOK.items(): text=re.sub(r"(?<![\w])"+re.escape(n)+r"(?![\w])",tk,text,flags=re.I) if n.lower() in text.lower() else text
+    return text
+def protect_out(text):
+    if not text: return text
+    for n,tk in _PTOK.items():
+        if tk.lower() in text.lower(): text=re.sub(re.escape(tk),n,text,flags=re.I)
+        if n in _PBAD and re.search(_PBAD[n],text): text=re.sub(_PBAD[n],n,text)
+    return text
+def gloss_src(text):
+    """trước khi dịch: 'estate' của nghệ sĩ = di sản/thừa kế, không phải bất động sản."""
+    text=protect_in(text) if text else text
+    if not text or "estate" not in text.lower(): return text
+    t=text
+    t=re.sub(r"\b((?:the)\s+)?estate of ([A-Z][\w.'\-]+(?:\s+[A-Z][\w.'\-]+){0,4})", r"the artistic legacy (inheritance) of \2", t)
+    t=re.sub(r"\b([A-Z][\w.'\-]+(?:\s+[A-Z][\w.'\-]+){0,3})'s estate\b", r"\1's artistic legacy (inheritance)", t)
+    t=re.sub(r"\b(artists?|musicians?|singers?|composers?|actors?|actresses?|stars?|songwriter'?s?|performers?)['’]?s?\s+estates?\b", "artistic legacy (inheritance)", t, flags=re.I)
+    return t
+def gloss_out(text, tl, src=""):
+    """sau khi dịch: sửa 'bất động sản'/'房地产' khi nguồn nói về di sản nghệ sĩ (estate)."""
+    if not text: return text
+    text=protect_out(text); src=src or ""
+    if not re.search(r"\bestate\b|legacy \(inheritance\)|Gram Parsons", src, re.I): return text
+    if tl=="vi":
+        text=re.sub(r"(di sản|tài sản)\s+bất động sản", "di sản", text, flags=re.I)
+        text=re.sub(r"bất động sản(?=\s+(của\s+)?([A-ZÀ-Ỹ]|Gram Parsons|nghệ sĩ|nhạc sĩ|ca sĩ|diễn viên))", "di sản", text, flags=re.I)
+        text=re.sub(r"bất động sản", "di sản", text)
+    elif tl=="zh":
+        text=re.sub(r"房地产|不动产|地产", "遗产", text)
+    return text
 os.makedirs("cache/audio",exist_ok=True)
 if (open("cache/audio/.rev").read() if os.path.exists("cache/audio/.rev") else "")!=TTS_REV:
     shutil.rmtree("cache/audio"); os.makedirs("cache/audio"); open("cache/audio/.rev","w").write(TTS_REV)
@@ -18,8 +74,8 @@ os.makedirs("data/articles",exist_ok=True); os.makedirs("data/audio",exist_ok=Tr
 D=json.load(open("data/news.json"))
 if D.get("lang"): D=json.load(open("cache/news-raw.json"))  # news.json đã là bản tiếng Việt (chạy lại enrich) -> lấy bản gốc
 else: json.dump(D,open("cache/news-raw.json","w"),ensure_ascii=False)
-items=D["items"]
-def lang_of(t): return "vi" if re.search(r"[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]",t,re.I) else ("zh" if re.search(r"[\u4e00-\u9fff]",t) else "en")
+from rank import garbled
+items=[x for x in D["items"] if not garbled((x.get("title") or "")+" "+(x.get("summary") or ""))]  # bỏ tin lỗi mã hóa
 TRF="cache/tr.json"; TR=json.load(open(TRF)) if os.path.exists(TRF) else {}
 fails=0
 EP=[0]  # điểm dịch đang dùng (gtx bị giới hạn 429 thì chuyển sang dict-chrome-ex)
@@ -50,7 +106,7 @@ def tr_batch(texts,tl):
     while i<len(texts):
         j=i; n=0
         while j<len(texts) and n+len(texts[j])<3500: n+=len(texts[j])+1; j+=1
-        j=max(j,i+1); chunk=[t.replace("\n"," ") for t in texts[i:j]]
+        j=max(j,i+1); chunk=[gloss_src(t.replace("\n"," ")) for t in texts[i:j]]
         res=gt("\n".join(chunk),tl)
         parts=res.split("\n") if res else []
         if res and len(parts)==len(chunk): out[i:j]=[p.strip() for p in parts]
@@ -60,15 +116,28 @@ def tr_batch(texts,tl):
     return out
 # 1) tiêu đề + tóm tắt
 for x in items: x["lang"]=lang_of(x["title"]+" "+x["summary"])
+
+# bỏ bản dịch cache sai ngôn ngữ (vd. tiêu đề zh vẫn là tiếng Việt) để thử dịch lại
+for iid, langs in list(TR.items()):
+    it=next((x for x in items if x["id"]==iid), None)
+    src_t=(it["title"] if it else "")
+    for tl,v in list(langs.items()):
+        if v: v["t"]=gloss_out(v.get("t") or "",tl,src_t); v["s"]=gloss_out(v.get("s") or "",tl,(it or {}).get("summary") or "")
+        if not ok_tr((v or {}).get("t") or "", tl, src_t):
+            langs.pop(tl)
+    if not langs: TR.pop(iid, None)
 for tl in LANGS:
-    todo=[x for x in items if x["lang"]!=tl and tl not in TR.get(x["id"],{})]
+    todo=sorted([x for x in items if x["lang"]!=tl and tl not in TR.get(x["id"],{})],key=lambda x:-int(x["time"]))
     if not todo: continue
     flat=[]; 
     for x in todo: flat+= [x["title"], x["summary"] or "."]
     res=tr_batch(flat,GT[tl])
     for k,x in enumerate(todo):
         t,s=res[2*k],res[2*k+1]
-        if t: TR.setdefault(x["id"],{})[tl]={"t":t,"s":((s or "") if x["summary"] else "")}
+        t=gloss_out(t,tl,x["title"]) if t else t
+        s=gloss_out(s,tl,x.get("summary") or "") if s else s
+        if t and ok_tr(t,tl,x["title"]):
+            TR.setdefault(x["id"],{})[tl]={"t":t,"s":((s or "") if x["summary"] else "")}
 ids={x["id"] for x in items}; TR={k:v for k,v in TR.items() if k in ids}
 json.dump(TR,open(TRF,"w"),ensure_ascii=False)
 def loc(x,tl):
@@ -82,25 +151,30 @@ _n=len(items); items=dedup(fresh(items),text=lambda x:loc(x,"vi")[:2])
 from rank import sig as _sig, _jac
 _vs=lambda x:_sig(*loc(x,"vi")[:2])[0]
 items=dedup(items,text=lambda x:loc(x,"en")[:2],extra=lambda a,b:_jac(_vs(a),_vs(b))>=0.35); D["items"]=items
-_now=time.time(); items=[x for x in items if int(x["time"])<=_now+3600 and _now-int(x["time"])<=3*86400]; D["items"]=items  # chặt mốc 72 giờ
+from rank import topic_dedup, MAXAGE
+items=topic_dedup(items,text=lambda x:loc(x,"vi")[:2]); items=topic_dedup(items,text=lambda x:loc(x,"en")[:2])  # gom cấp sự kiện (xuyên kênh, xuyên ngôn ngữ)
+_now=time.time(); items=[x for x in items if int(x["time"])<=_now+3600 and _now-int(x["time"])<=MAXAGE]; D["items"]=items  # chặt mốc 68 giờ (< 72 giờ)
 print("cross-lang dedup/fresh:",_n,"->",len(items))
 from rank import score_hot as _sh
 _sh(items,text=lambda x:loc(x,"vi")[0])  # chấm tin nóng trên bản tiếng Việt -> gom được cả nguồn quốc tế; mỗi kênh có tin nổi bật
 print("hot per channel:",{c:sum(1 for x in items if x["channel"]==c and x.get("hot")) for c in sorted({x["channel"] for x in items})})
 # 2) bài chi tiết
-for x in items:
+for x in sorted(items,key=lambda x:-int(x["time"])):
     if not x.get("full"): continue
     src=f"cache/articles/{x['id']}.json"
     if not os.path.exists(src): x.pop("full",None); continue
-    a=json.load(open(src)); cf=f"cache/articles/{x['id']}.tr.json"
+    a=json.load(open(src))
+    if garbled(" ".join(a["paras"])): x.pop("full",None); continue  # bài lỗi mã hóa: không dịch, không cho MC đọc
+    cf=f"cache/articles/{x['id']}.tr.json"
     trc=json.load(open(cf)) if os.path.exists(cf) else {}
     out={}
     for tl in LANGS:
         if x["lang"]==tl: out[tl]=a["paras"]; continue
         if tl not in trc:
+            if time.time()-T0>BUDGET: continue  # hết ngân sách dịch: để lượt sau
             r=tr_batch(a["paras"],GT[tl])
-            if all(r): trc[tl]=r
-        out[tl]=trc.get(tl)
+            if all(r): trc[tl]=[gloss_out(p,tl,q) for p,q in zip(r,a["paras"])]
+        out[tl]=[gloss_out(p,tl,q) for p,q in zip(trc[tl],a["paras"])] if trc.get(tl) and len(trc[tl])==len(a["paras"]) else trc.get(tl)
     json.dump(trc,open(cf,"w"),ensure_ascii=False)
     out={k:v for k,v in out.items() if v}; out["orig"]=x["lang"]
     json.dump(out,open(f"data/articles/{x['id']}.json","w"),ensure_ascii=False)
@@ -125,7 +199,7 @@ def clean(text,tl):
     return t
 # 3) Kịch bản MC: dẫn dắt tự nhiên, không đọc nhãn mục cố định, không lặp "tin nóng"
 import sys, hashlib, random; sys.path.insert(0,os.path.dirname(__file__)); from rank import score_hot, wanted, toks
-want=wanted(items,AUDIO_PER_CH)
+want=sorted(wanted(items,AUDIO_PER_CH),key=lambda x:(-int(bool(x.get("hot"))),-int(x["time"])))[:AUDIO_MAX]
 IMPW=re.compile(r"ảnh hưởng|tác động|dự kiến|dự báo|kỳ vọng|nhận định|cho rằng|rủi ro|cơ hội|nhằm|giúp|impact|expect|forecast|analyst|risk|could|would|aim|影响|预计|预期|认为|风险|机会",re.I)
 DEEPC={"tai-chinh","bat-dong-san","ai","van-hoa"}
 CH_NAME={"vi":{"the-gioi":"kinh tế thế giới","thoi-su":"thời sự","kinh-te-vn":"kinh tế trong nước","tai-chinh":"tài chính, chứng khoán","bat-dong-san":"bất động sản","ai":"công nghệ và trí tuệ nhân tạo","van-hoa":"văn hóa giải trí"},
@@ -259,32 +333,67 @@ for x in want:
             v=voice(tl,x["channel"],g); h=hashlib.sha1((text+v+rate+pitch).encode()).hexdigest()[:8]
             jobs.append((x["id"],tl,g,v,text,h,rate,pitch))
 if os.environ.get("NOTTS"): jobs=jobs[:int(os.environ.get("NOTTS"))]  # thử nghiệm cục bộ
+import subprocess
+FFMPEG=shutil.which("ffmpeg"); STAT={"gen":0,"hit":0,"skip":0,"comp":0}
+def compress(base):
+    """nén mp3 giọng đọc: mono, MP3_KBPS kbps (giảm ~1/3 dung lượng); đánh dấu bằng file base.c để không nén lại"""
+    if not FFMPEG or os.path.exists(base+".c") or not os.path.exists(base+".mp3"): return
+    tmp=base+".tmp.mp3"
+    try:
+        r=subprocess.run([FFMPEG,"-y","-loglevel","error","-i",base+".mp3","-vn","-ac","1","-ar","24000","-b:a",MP3_KBPS+"k","-f","mp3",tmp],timeout=60,capture_output=True)
+        if r.returncode==0 and 2000<os.path.getsize(tmp)<os.path.getsize(base+".mp3"): os.replace(tmp,base+".mp3"); STAT["comp"]+=1
+        open(base+".c","w").write("1")
+    except Exception: pass
+    finally:
+        if os.path.exists(tmp): os.remove(tmp)
 async def tts(job,sem):
     i,tl,g,v,text,h,rate,pitch=job; base=f"cache/audio/{i}.{tl}.{g}.{h}"
-    if os.path.exists(base+".mp3") and os.path.exists(base+".json"): return base
-    if time.time()-T0>BUDGET+1200: return old(i,tl,g)
+    if os.path.exists(base+".mp3") and os.path.exists(base+".json"): STAT["hit"]+=1; return base
+    if time.time()-T0>TTS_BUDGET: STAT["skip"]+=1; return old(i,tl,g)
     import edge_tts
     async with sem:
+        if time.time()-T0>TTS_BUDGET: STAT["skip"]+=1; return old(i,tl,g)
         for a in range(2):
             try:
                 cues=[]; buf=bytearray()
-                async for ch in edge_tts.Communicate(text,v,rate=rate,pitch=pitch).stream():
-                    if ch["type"]=="audio": buf+=ch["data"]
-                    elif ch["type"] in("SentenceBoundary","WordBoundary"): cues.append([round(ch["offset"]/1e7,2),ch["text"]])
+                async def go():
+                    async for ch in edge_tts.Communicate(text,v,rate=rate,pitch=pitch).stream():
+                        if ch["type"]=="audio": buf.extend(ch["data"])
+                        elif ch["type"] in("SentenceBoundary","WordBoundary"): cues.append([round(ch["offset"]/1e7,2),ch["text"]])
+                await asyncio.wait_for(go(),75)  # không để một kết nối treo làm kẹt cả lượt
                 if len(buf)<2000: raise Exception("short")
-                open(base+".mp3","wb").write(buf); json.dump(cues,open(base+".json","w"),ensure_ascii=False); return base
+                open(base+".mp3","wb").write(buf); json.dump(cues,open(base+".json","w"),ensure_ascii=False)
+                await asyncio.to_thread(compress,base); STAT["gen"]+=1; return base
             except Exception as e: await asyncio.sleep(2)
     return old(i,tl,g)
 def old(i,tl,g):
-    """chưa kịp tạo bản phân tích mới -> dùng bản cũ (nếu có) để không mất giọng MC"""
-    c=sorted([f[:-4] for f in os.listdir("cache/audio") if f.startswith(f"{i}.{tl}.{g}") and f.endswith(".mp3") and os.path.exists("cache/audio/"+f[:-4]+".json")],key=lambda f:-os.path.getmtime("cache/audio/"+f+".mp3"))
+    """chưa kịp tạo bản mới -> dùng bản cũ (nếu có) để không mất giọng MC"""
+    c=sorted([f[:-4] for f in os.listdir("cache/audio") if f.startswith(f"{i}.{tl}.{g}.") and f.endswith(".mp3") and not f.endswith(".tmp.mp3") and os.path.exists("cache/audio/"+f[:-4]+".json")],key=lambda f:-os.path.getmtime("cache/audio/"+f+".mp3"))
     return "cache/audio/"+c[0] if c else False
 async def run():
-    sem=asyncio.Semaphore(14); return await asyncio.gather(*[tts(j,sem) for j in jobs])
+    sem=asyncio.Semaphore(12); ts=[asyncio.ensure_future(tts(j,sem)) for j in jobs]
+    done,pend=await asyncio.wait(ts,timeout=max(30,TTS_BUDGET+150-(time.time()-T0)))
+    for t in pend: t.cancel()
+    out=[]
+    for j,t in zip(jobs,ts):
+        out.append(t.result() if (t in done and not t.cancelled() and t.exception() is None) else old(j[0],j[1],j[2]))
+    return out
 res=asyncio.run(run()) if jobs else []
+# nén nốt các file cũ trong cache chưa nén (trong giới hạn thời gian), rồi chọn file đăng theo ưu tiên và trần dung lượng
+from concurrent.futures import ThreadPoolExecutor as _TP
+_todo=[r for r in res if r and not os.path.exists(r+".c")]
+def _c(r):
+    if time.time()-T0<TTS_BUDGET+330: compress(r)
+with _TP(3) as _ex: list(_ex.map(_c,_todo))
+_tot=0
+for k,r in enumerate(res):
+    if not r: continue
+    _sz=os.path.getsize(r+".mp3")
+    if _tot+_sz>AUDIO_BYTES_MAX: res[k]=False; STAT["skip"]+=1; continue
+    _tot+=_sz
 keep=set(); IDX={tl:{} for tl in LANGS}
 for f in os.listdir("data/audio"):
-    if f.endswith(".mp3"): os.remove("data/audio/"+f)
+    if f.endswith(".mp3") or f.endswith(".json"): os.remove("data/audio/"+f)  # xóa toàn bộ mp3 cũ/mồ côi mỗi lượt build; chỉ chép lại file thuộc tin đang hiển thị
 for j,ok in zip(jobs,res):
     if not ok: continue
     i,tl,g=j[:3]; keep.add(os.path.basename(ok))
@@ -294,4 +403,4 @@ for f in os.listdir("cache/audio"):
     if f!=".rev" and f.rsplit(".",1)[0] not in keep: os.remove("cache/audio/"+f)
 for tl in LANGS: json.dump(IDX[tl],open(f"data/audio/{tl}.json","w"),ensure_ascii=False)
 size=sum(os.path.getsize("data/audio/"+f) for f in os.listdir("data/audio"))
-print('hot',sum(1 for x in items if x.get('hot')),'mc scripts',len(AN['vi']));print(f"tr ok: {sum(len(v) for v in TR.values())} entries, fails={fails}; audio {sum(1 for r in res if r)}/{len(jobs)} files, {size/1e6:.1f} MB; {time.time()-T0:.0f}s")
+print('hot',sum(1 for x in items if x.get('hot')),'mc scripts',len(AN['vi']));print(f"tr ok: {sum(len(v) for v in TR.values())} entries, fails={fails}; audio {sum(1 for r in res if r)}/{len(jobs)} files (mới {STAT['gen']}, sẵn cache {STAT['hit']}, bỏ/chờ {STAT['skip']}, nén {STAT['comp']}), {size/1e6:.1f} MB; {time.time()-T0:.0f}s")
